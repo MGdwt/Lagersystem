@@ -9,9 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LogoutButton } from "@/components/LogoutButton";
 import {
-  APPROVERS,
-  isApprover,
-  PURCHASE_STORAGE_KEY,
   type PurchaseEntry,
 } from "@/lib/purchase-types";
 
@@ -35,45 +32,80 @@ function SupplierLink({ supplier }: { supplier: string }) {
   );
 }
 
-export default function FreigabeClient() {
+export default function FreigabeClient({
+  approverName,
+}: {
+  approverName: string;
+}) {
   const [entries, setEntries] = useState<PurchaseEntry[]>([]);
-  const [selectedApprover, setSelectedApprover] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [pendingDecision, setPendingDecision] = useState<number | null>(null);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
+    let active = true;
+
+    async function loadEntries() {
       try {
-        const stored = localStorage.getItem(PURCHASE_STORAGE_KEY);
-        if (stored) setEntries(JSON.parse(stored) as PurchaseEntry[]);
-      } catch {
-        toast.error("Einkäufe konnten nicht geladen werden.");
+        const response = await fetch("/scannerpage/api/purchases");
+        const result = (await response.json()) as {
+          entries?: PurchaseEntry[];
+          error?: string;
+        };
+        if (!response.ok) {
+          throw new Error(result.error ?? "Einkäufe konnten nicht geladen werden.");
+        }
+        if (active) setEntries(result.entries ?? []);
+      } catch (error) {
+        if (active) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Einkäufe konnten nicht geladen werden.",
+          );
+        }
+      } finally {
+        if (active) setIsLoading(false);
       }
-    }, 0);
-
-    return () => window.clearTimeout(timeout);
-  }, []);
-
-  function saveEntries(nextEntries: PurchaseEntry[]) {
-    setEntries(nextEntries);
-    localStorage.setItem(PURCHASE_STORAGE_KEY, JSON.stringify(nextEntries));
-  }
-
-  function decide(id: number, status: "freigegeben" | "abgelehnt") {
-    if (!selectedApprover || !isApprover(selectedApprover)) {
-      toast.error("Freigabe nicht möglich", {
-        description: "Wähle eine berechtigte Person aus.",
-      });
-      return;
     }
 
-    const nextEntries = entries.map((entry) =>
-      entry.id === id
-        ? { ...entry, status, decisionBy: selectedApprover }
-        : entry,
-    );
-    saveEntries(nextEntries);
-    toast.success(status === "freigegeben" ? "Freigegeben" : "Abgelehnt", {
-      description: `Entscheidung von ${selectedApprover}.`,
-    });
+    void loadEntries();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function decide(id: number, status: "freigegeben" | "abgelehnt") {
+    setPendingDecision(id);
+    try {
+      const response = await fetch("/scannerpage/api/purchases/decision", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      const result = (await response.json()) as {
+        entry?: PurchaseEntry;
+        error?: string;
+      };
+      if (!response.ok || !result.entry) {
+        throw new Error(result.error ?? "Entscheidung konnte nicht gespeichert werden.");
+      }
+
+      const decidedEntry = result.entry;
+      setEntries((current) =>
+        current.map((entry) => (entry.id === id ? decidedEntry : entry)),
+      );
+      toast.success(status === "freigegeben" ? "Freigegeben" : "Abgelehnt", {
+        description: `Entscheidung von ${approverName}.`,
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Entscheidung konnte nicht gespeichert werden.",
+      );
+    } finally {
+      setPendingDecision(null);
+    }
   }
 
   const openEntries = entries.filter((entry) => entry.status === "offen");
@@ -98,27 +130,10 @@ export default function FreigabeClient() {
                 </Button>
               </div>
             </div>
+            <p className="text-sm text-muted-foreground">
+              Angemeldet als Freigabeperson: {approverName}
+            </p>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-1">
-              <label className="text-xs text-muted-foreground" htmlFor="approver">
-                Freigabe durch *
-              </label>
-              <select
-                id="approver"
-                value={selectedApprover}
-                onChange={(event) => setSelectedApprover(event.target.value)}
-                className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-              >
-                <option value="">Berechtigte Person auswählen</option>
-                {APPROVERS.map((person) => (
-                  <option key={person} value={person}>
-                    {person}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </CardContent>
         </Card>
 
         <Card className="border-black/10">
@@ -128,7 +143,11 @@ export default function FreigabeClient() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {openEntries.length === 0 ? (
+            {isLoading ? (
+              <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+                Einkäufe werden geladen…
+              </p>
+            ) : openEntries.length === 0 ? (
               <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
                 Keine offenen Einkäufe.
               </p>
@@ -176,17 +195,19 @@ export default function FreigabeClient() {
                       <Button
                         className="flex-1"
                         onClick={() => decide(entry.id, "freigegeben")}
+                        disabled={pendingDecision !== null}
                       >
                         <Check />
-                        Freigeben
+                        {pendingDecision === entry.id ? "Speichern…" : "Freigeben"}
                       </Button>
                       <Button
                         variant="destructive"
                         className="flex-1"
                         onClick={() => decide(entry.id, "abgelehnt")}
+                        disabled={pendingDecision !== null}
                       >
                         <X />
-                        Ablehnen
+                        {pendingDecision === entry.id ? "Speichern…" : "Ablehnen"}
                       </Button>
                     </div>
                   </div>

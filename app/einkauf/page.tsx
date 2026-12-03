@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isPurchaseApprover } from "@/lib/purchase-auth";
 import EinkaufClient from "./EinkaufClient";
 
 export default async function EinkaufPage() {
@@ -10,5 +11,5 @@ export default async function EinkaufPage() {
 
   if (!session) redirect("/login");
 
-  return <EinkaufClient />;
+  return <EinkaufClient canApprove={isPurchaseApprover(session.user.email)} />;
 }

@@ -1,14 +1,11 @@
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getPurchaseUser, isPurchaseApprover } from "@/lib/purchase-auth";
 import FreigabeClient from "./FreigabeClient";
 
 export default async function FreigabePage() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const user = await getPurchaseUser();
+  if (!user) redirect("/login");
+  if (!isPurchaseApprover(user.email)) redirect("/einkauf");
 
-  if (!session) redirect("/login");
-
-  return <FreigabeClient />;
+  return <FreigabeClient approverName={user.name || user.email} />;
 }

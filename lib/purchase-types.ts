@@ -1,5 +1,3 @@
-export const APPROVERS = ["Maxim", "Leve", "Felix"] as const;
-
 export const ORGANIZATIONS = [
   "Deutsche Windtechnik AG",
   "Deutsche Windtechnik GmbH & Co. KG",
@@ -19,10 +17,4 @@ export interface PurchaseEntry {
   organization: string;
   status: PurchaseStatus;
   decisionBy?: string;
-}
-
-export const PURCHASE_STORAGE_KEY = "it-lager-purchases";
-
-export function isApprover(name: string) {
-  return (APPROVERS as readonly string[]).includes(name);
 }

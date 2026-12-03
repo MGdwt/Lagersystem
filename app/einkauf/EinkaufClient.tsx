@@ -12,7 +12,6 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { PEOPLE } from "@/lib/scanner-types";
 import {
   ORGANIZATIONS,
-  PURCHASE_STORAGE_KEY,
   type PurchaseEntry,
 } from "@/lib/purchase-types";
 
@@ -47,7 +46,7 @@ function formatDate(date: string) {
   return `${day}.${month}.${year}`;
 }
 
-export default function EinkaufClient() {
+export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
   const [title, setTitle] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [supplier, setSupplier] = useState("");
@@ -56,26 +55,43 @@ export default function EinkaufClient() {
   const [requester, setRequester] = useState("");
   const [organization, setOrganization] = useState("");
   const [entries, setEntries] = useState<PurchaseEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      try {
-        const stored = localStorage.getItem(PURCHASE_STORAGE_KEY);
-        if (stored) setEntries(JSON.parse(stored) as PurchaseEntry[]);
-      } catch {
-        toast.error("Einkaufsdaten konnten nicht geladen werden.");
-      }
-    }, 0);
+    let active = true;
 
-    return () => window.clearTimeout(timeout);
+    async function loadEntries() {
+      try {
+        const response = await fetch("/scannerpage/api/purchases");
+        const result = (await response.json()) as {
+          entries?: PurchaseEntry[];
+          error?: string;
+        };
+        if (!response.ok) {
+          throw new Error(result.error ?? "Einkäufe konnten nicht geladen werden.");
+        }
+        if (active) setEntries(result.entries ?? []);
+      } catch (error) {
+        if (active) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Einkäufe konnten nicht geladen werden.",
+          );
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    }
+
+    void loadEntries();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function saveEntries(nextEntries: PurchaseEntry[]) {
-    setEntries(nextEntries);
-    localStorage.setItem(PURCHASE_STORAGE_KEY, JSON.stringify(nextEntries));
-  }
-
-  function addEntry(event: React.FormEvent<HTMLFormElement>) {
+  async function addEntry(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const parsedQuantity = Number(quantity);
@@ -99,31 +115,50 @@ export default function EinkaufClient() {
       return;
     }
 
-    const nextEntries: PurchaseEntry[] = [
-      {
-        id: Date.now(),
-        title: title.trim(),
-        quantity: parsedQuantity,
-        supplier: supplier.trim(),
-        date,
-        notes: notes.trim(),
-        requester,
-        organization,
-        status: "offen" as const,
-      },
-      ...entries,
-    ].slice(0, 100);
-    saveEntries(nextEntries);
+    setIsSaving(true);
+    try {
+      const response = await fetch("/scannerpage/api/purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          quantity: parsedQuantity,
+          supplier: supplier.trim(),
+          date,
+          notes: notes.trim(),
+          requester,
+          organization,
+        }),
+      });
+      const result = (await response.json()) as {
+        entry?: PurchaseEntry;
+        error?: string;
+      };
+      if (!response.ok || !result.entry) {
+        throw new Error(result.error ?? "Einkauf konnte nicht gespeichert werden.");
+      }
 
-    toast.success("Einkauf erfasst", {
-      description: `${parsedQuantity} × ${title.trim()} von ${supplier.trim()}`,
-    });
-    setTitle("");
-    setQuantity("1");
-    setSupplier("");
-    setNotes("");
-    setRequester("");
-    setOrganization("");
+      const entry = result.entry;
+      setEntries((current) => [entry, ...current]);
+
+      toast.success("Einkauf erfasst", {
+        description: `${parsedQuantity} × ${title.trim()} von ${supplier.trim()}`,
+      });
+      setTitle("");
+      setQuantity("1");
+      setSupplier("");
+      setNotes("");
+      setRequester("");
+      setOrganization("");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Einkauf konnte nicht gespeichert werden.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -256,16 +291,18 @@ export default function EinkaufClient() {
               </div>
 
               <div className="flex gap-2">
-                <Button type="submit" className="flex-1">
+                <Button type="submit" className="flex-1" disabled={isSaving}>
                   <Plus />
-                  Erfassen
+                  {isSaving ? "Speichern…" : "Erfassen"}
                 </Button>
-                <Button type="button" variant="outline" asChild>
-                  <Link href="/einkauf/freigabe">
-                    <CheckCircle2 />
-                    Freigabe
-                  </Link>
-                </Button>
+                {canApprove && (
+                  <Button type="button" variant="outline" asChild>
+                    <Link href="/einkauf/freigabe">
+                      <CheckCircle2 />
+                      Freigabe
+                    </Link>
+                  </Button>
+                )}
                 <Button type="button" variant="outline" asChild>
                   <Link href="/scanner">
                     <ArrowLeft />
@@ -282,7 +319,11 @@ export default function EinkaufClient() {
             <CardTitle className="text-base">Erfasste Einkäufe</CardTitle>
           </CardHeader>
           <CardContent>
-            {entries.length === 0 ? (
+            {isLoading ? (
+              <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+                Einkäufe werden geladen…
+              </p>
+            ) : entries.length === 0 ? (
               <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
                 Noch keine Einkäufe erfasst.
               </p>
