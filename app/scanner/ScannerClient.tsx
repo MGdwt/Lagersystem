@@ -12,6 +12,9 @@ import { MobileScannerControls } from "@/components/MobileScannerControls";
 import { StatusDisplay } from "@/components/StatusDisplay";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { useScanner } from "@/lib/useScanner";
+import Link from "next/link";
+import { ShoppingCart } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function ScannerClient() {
   const scanner = useScanner();
@@ -118,6 +121,12 @@ export default function ScannerClient() {
               </CardTitle>
 
               <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" asChild>
+                  <Link href="/einkauf">
+                    <ShoppingCart />
+                    Einkauf
+                  </Link>
+                </Button>
                 <LogoutButton />
                 <Badge
                   variant="outline"
