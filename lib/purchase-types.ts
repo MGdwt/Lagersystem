@@ -18,3 +18,22 @@ export interface PurchaseEntry {
   status: PurchaseStatus;
   decisionBy?: string;
 }
+
+export function getSupplierHref(supplier: string) {
+  const value = supplier.trim();
+  if (!value) return null;
+
+  const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  try {
+    const url = new URL(candidate);
+    if (
+      (url.protocol !== "http:" && url.protocol !== "https:") ||
+      (!url.hostname.includes(".") && url.hostname !== "localhost")
+    ) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}

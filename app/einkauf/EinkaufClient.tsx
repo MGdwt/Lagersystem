@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { LogoutButton } from "@/components/LogoutButton";
 import { PEOPLE } from "@/lib/scanner-types";
 import {
+  getSupplierHref,
   ORGANIZATIONS,
   type PurchaseEntry,
 } from "@/lib/purchase-types";
@@ -24,16 +25,16 @@ function getToday() {
 }
 
 function SupplierLink({ supplier }: { supplier: string }) {
-  const isLink = /^https?:\/\//i.test(supplier);
+  const href = getSupplierHref(supplier);
 
-  if (!isLink) return <span>{supplier}</span>;
+  if (!href) return <span>{supplier}</span>;
 
   return (
     <a
-      href={supplier}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-block max-w-full break-all text-primary underline underline-offset-2"
+      className="inline-block max-w-full cursor-pointer break-all text-primary underline underline-offset-2"
     >
       {supplier}
     </a>
@@ -341,27 +342,37 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                         </div>
                         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                           <div>
-                            <dt className="text-xs text-muted-foreground">Menge</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Menge</dt>
                             <dd className="font-medium">{entry.quantity} ×</dd>
                           </div>
                           <div>
-                            <dt className="text-xs text-muted-foreground">Lieferant</dt>
-                            <dd className="truncate">
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lieferant</dt>
+                            <dd className="min-w-0 break-all">
                               <SupplierLink supplier={entry.supplier} />
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-xs text-muted-foreground">Datum</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Datum</dt>
                             <dd>{formatDate(entry.date)}</dd>
                           </div>
                           <div>
-                            <dt className="text-xs text-muted-foreground">Erfasst von</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Erfasst von</dt>
                             <dd>{entry.requester}</dd>
                           </div>
                           <div>
-                            <dt className="text-xs text-muted-foreground">Organisation</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Organisation</dt>
                             <dd>{entry.organization}</dd>
                           </div>
+                          {entry.decisionBy && entry.status !== "offen" && (
+                            <div className="rounded-md bg-muted/50 p-2 sm:col-span-2">
+                              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                {entry.status === "freigegeben"
+                                  ? "Freigegeben von"
+                                  : "Abgelehnt von"}
+                              </dt>
+                              <dd className="mt-1 font-medium">{entry.decisionBy}</dd>
+                            </div>
+                          )}
                         </dl>
                       </div>
                       <Badge

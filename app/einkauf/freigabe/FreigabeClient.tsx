@@ -8,9 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LogoutButton } from "@/components/LogoutButton";
-import {
-  type PurchaseEntry,
-} from "@/lib/purchase-types";
+import { getSupplierHref, type PurchaseEntry } from "@/lib/purchase-types";
 
 function formatDate(date: string) {
   const [year, month, day] = date.split("-");
@@ -18,14 +16,15 @@ function formatDate(date: string) {
 }
 
 function SupplierLink({ supplier }: { supplier: string }) {
-  if (!/^https?:\/\//i.test(supplier)) return <span>{supplier}</span>;
+  const href = getSupplierHref(supplier);
+  if (!href) return <span>{supplier}</span>;
 
   return (
     <a
-      href={supplier}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-block max-w-full break-all text-primary underline underline-offset-2"
+      className="inline-block max-w-full cursor-pointer break-all text-primary underline underline-offset-2"
     >
       {supplier}
     </a>
@@ -159,32 +158,32 @@ export default function FreigabeClient({
                       <div className="min-w-0">
                         <div className="break-words text-lg font-semibold">{entry.title}</div>
                         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Menge</dt>
-                            <dd className="font-medium">{entry.quantity} ×</dd>
+                          <div className="rounded-md border bg-background/70 p-3">
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Menge</dt>
+                            <dd className="mt-1 font-medium">{entry.quantity} ×</dd>
                           </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Lieferant</dt>
-                            <dd className="min-w-0 break-all">
+                          <div className="min-w-0 rounded-md border bg-background/70 p-3">
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lieferant</dt>
+                            <dd className="mt-1 min-w-0 break-all">
                               <SupplierLink supplier={entry.supplier} />
                             </dd>
                           </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Datum</dt>
-                            <dd>{formatDate(entry.date)}</dd>
+                          <div className="rounded-md border bg-background/70 p-3">
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Datum</dt>
+                            <dd className="mt-1">{formatDate(entry.date)}</dd>
                           </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Erfasst von</dt>
-                            <dd>{entry.requester}</dd>
+                          <div className="rounded-md border bg-background/70 p-3">
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Erfasst von</dt>
+                            <dd className="mt-1">{entry.requester}</dd>
                           </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Organisation</dt>
-                            <dd>{entry.organization}</dd>
+                          <div className="rounded-md border bg-background/70 p-3 sm:col-span-2">
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Organisation</dt>
+                            <dd className="mt-1">{entry.organization}</dd>
                           </div>
                         </dl>
                         {entry.notes && (
                           <div className="mt-3 rounded-md bg-muted/50 px-3 py-2">
-                            <div className="text-xs text-muted-foreground">Notizen</div>
+                            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notizen</div>
                             <p className="mt-1 text-sm">{entry.notes}</p>
                           </div>
                         )}
