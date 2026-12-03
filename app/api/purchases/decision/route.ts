@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { getPurchaseUser, isPurchaseApprover } from "@/lib/purchase-auth";
-import { decidePurchase, getPurchase } from "@/lib/purchase-db";
+import {
+  decidePurchase,
+  getPurchase,
+  getPurchaseRecipients,
+} from "@/lib/purchase-db";
+import { sendPurchaseApprovalEmail } from "@/lib/purchase-mail";
 
 const DecisionSchema = z.object({
   id: z.number().int().positive(),
@@ -39,7 +44,31 @@ export async function PATCH(request: Request) {
       parsed.data.status,
       user.email.trim().toLowerCase(),
     );
-    if (entry) return NextResponse.json({ entry });
+    if (entry) {
+      if (parsed.data.status !== "freigegeben") {
+        return NextResponse.json({ entry });
+      }
+
+      try {
+        const recipient = getPurchaseRecipients()[entry.organization];
+        await sendPurchaseApprovalEmail(
+          entry,
+          recipient,
+          user.email.trim().toLowerCase(),
+        );
+        return NextResponse.json({ entry, emailSent: true });
+      } catch (error) {
+        logger.error("Purchase approved, but notification email failed", error, {
+          purchaseId: entry.id,
+        });
+        return NextResponse.json({
+          entry,
+          emailSent: false,
+          emailError:
+            "Die Freigabe wurde gespeichert, aber die E-Mail konnte nicht gesendet werden. Bitte Admin kontaktieren.",
+        });
+      }
+    }
 
     const existing = getPurchase(parsed.data.id);
     return NextResponse.json(

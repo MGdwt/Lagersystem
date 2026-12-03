@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShoppingCart, ArrowLeft, Plus, CheckCircle2 } from "lucide-react";
+import {
+  ShoppingCart,
+  ArrowLeft,
+  Plus,
+  CheckCircle2,
+  Settings2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -174,6 +180,22 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
               </CardTitle>
               <div className="flex items-center gap-2">
                 <LogoutButton />
+                {canApprove && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    asChild
+                  >
+                    <Link
+                      href="/einkauf/einstellungen"
+                      aria-label="Empfänger für Freigaben verwalten"
+                      title="Empfänger verwalten"
+                    >
+                      <Settings2 />
+                    </Link>
+                  </Button>
+                )}
                 <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary">
                   Einkauf
                 </Badge>

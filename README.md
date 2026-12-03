@@ -1,5 +1,20 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## E-Mail bei Einkaufsfreigaben
+
+Nach einer Freigabe versendet der Next.js-Server eine E-Mail über die
+konfigurierten SMTP-Variablen (`PURCHASE_SMTP_*`). Dafür muss der SMTP-Server
+und das IT-Bestellung-Absenderkonto in der Laufzeitumgebung des App-Containers
+konfiguriert werden. Die App übernimmt InvenTrees SMTP-Einstellungen nicht
+automatisch; `Dockerfile` enthält absichtlich keine Zugangsdaten.
+
+Die Empfänger je Organisation können Freigabepersonen unter
+`/einkauf/einstellungen` verwalten. Anfangs ist für alle Organisationen
+M. Gilich voreingestellt. SMTP-Werte gehören in die Server-/Compose-Umgebung,
+nicht in den Quellcode oder ins Image. Bei einem Versandfehler bleibt die
+Entscheidung gespeichert; die Freigabeansicht meldet den fehlgeschlagenen
+Versand ausdrücklich.
+
 ## Getting Started
 
 First, run the development server:

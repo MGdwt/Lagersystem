@@ -4,6 +4,7 @@ export const ORGANIZATIONS = [
   "Deutsche Windtechnik Offshore und Consulting GmbH",
 ] as const;
 
+export type Organization = (typeof ORGANIZATIONS)[number];
 export type PurchaseStatus = "offen" | "freigegeben" | "abgelehnt";
 
 export interface PurchaseEntry {
@@ -14,7 +15,7 @@ export interface PurchaseEntry {
   date: string;
   notes: string;
   requester: string;
-  organization: string;
+  organization: Organization;
   status: PurchaseStatus;
   decisionBy?: string;
 }

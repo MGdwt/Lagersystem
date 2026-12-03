@@ -4,7 +4,12 @@ import Database from "better-sqlite3";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import type { PurchaseEntry, PurchaseStatus } from "@/lib/purchase-types";
+import {
+  ORGANIZATIONS,
+  type Organization,
+  type PurchaseEntry,
+  type PurchaseStatus,
+} from "@/lib/purchase-types";
 
 interface PurchaseRow {
   id: number;
@@ -14,12 +19,13 @@ interface PurchaseRow {
   purchase_date: string;
   notes: string;
   requester: string;
-  organization: string;
+  organization: Organization;
   status: PurchaseStatus;
   decision_by: string | null;
 }
 
 let database: Database.Database | undefined;
+const DEFAULT_PURCHASE_RECIPIENT = "m.gilich@deutsche-windtechnik.com";
 
 function getDatabase() {
   if (database) return database;
@@ -52,7 +58,17 @@ function getDatabase() {
     );
     CREATE INDEX IF NOT EXISTS purchase_entries_status_id
       ON purchase_entries (status, id DESC);
+    CREATE TABLE IF NOT EXISTS purchase_mail_recipients (
+      organization TEXT PRIMARY KEY,
+      email TEXT NOT NULL
+    );
   `);
+  const insertRecipient = database.prepare(
+    "INSERT OR IGNORE INTO purchase_mail_recipients (organization, email) VALUES (?, ?)",
+  );
+  for (const organization of ORGANIZATIONS) {
+    insertRecipient.run(organization, DEFAULT_PURCHASE_RECIPIENT);
+  }
 
   return database;
 }
@@ -127,4 +143,33 @@ export function decidePurchase(
 
   if (result.changes === 0) return null;
   return getPurchase(id);
+}
+
+export function getPurchaseRecipients(): Record<Organization, string> {
+  const rows = getDatabase()
+    .prepare("SELECT organization, email FROM purchase_mail_recipients")
+    .all() as { organization: Organization; email: string }[];
+
+  const recipients = {} as Record<Organization, string>;
+  for (const row of rows) recipients[row.organization] = row.email;
+  return recipients;
+}
+
+export function setPurchaseRecipients(
+  recipients: Record<Organization, string>,
+) {
+  const database = getDatabase();
+  const saveRecipients = database.transaction(() => {
+    const statement = database.prepare(
+      `INSERT INTO purchase_mail_recipients (organization, email)
+       VALUES (?, ?)
+       ON CONFLICT(organization) DO UPDATE SET email = excluded.email`,
+    );
+    for (const organization of ORGANIZATIONS) {
+      statement.run(organization, recipients[organization]);
+    }
+  });
+
+  saveRecipients();
+  return getPurchaseRecipients();
 }

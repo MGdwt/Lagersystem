@@ -83,6 +83,8 @@ export default function FreigabeClient({
       });
       const result = (await response.json()) as {
         entry?: PurchaseEntry;
+        emailSent?: boolean;
+        emailError?: string;
         error?: string;
       };
       if (!response.ok || !result.entry) {
@@ -93,6 +95,14 @@ export default function FreigabeClient({
       setEntries((current) =>
         current.map((entry) => (entry.id === id ? decidedEntry : entry)),
       );
+      if (status === "freigegeben" && !result.emailSent) {
+        toast.error("Freigabe gespeichert", {
+          description:
+            result.emailError ??
+            "Die E-Mail konnte nicht gesendet werden. Bitte Admin kontaktieren.",
+        });
+        return;
+      }
       toast.success(status === "freigegeben" ? "Freigegeben" : "Abgelehnt", {
         description: `Entscheidung von ${approverName}.`,
       });
