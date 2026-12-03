@@ -1,23 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShoppingCart, ArrowLeft, Plus } from "lucide-react";
+import { ShoppingCart, ArrowLeft, Plus, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LogoutButton } from "@/components/LogoutButton";
-
-interface PurchaseEntry {
-  id: number;
-  title: string;
-  quantity: number;
-  supplier: string;
-  date: string;
-  notes: string;
-}
+import { PEOPLE } from "@/lib/scanner-types";
+import { PURCHASE_STORAGE_KEY, type PurchaseEntry } from "@/lib/purchase-types";
 
 function getToday() {
   const today = new Date();
@@ -44,21 +37,48 @@ function SupplierLink({ supplier }: { supplier: string }) {
   );
 }
 
+function formatDate(date: string) {
+  if (!date) return "";
+  const [year, month, day] = date.split("-");
+  return `${day}.${month}.${year}`;
+}
+
 export default function EinkaufClient() {
   const [title, setTitle] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [supplier, setSupplier] = useState("");
   const [date, setDate] = useState(getToday);
   const [notes, setNotes] = useState("");
+  const [requester, setRequester] = useState("");
   const [entries, setEntries] = useState<PurchaseEntry[]>([]);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(PURCHASE_STORAGE_KEY);
+      if (stored) setEntries(JSON.parse(stored) as PurchaseEntry[]);
+    } catch {
+      setEntries([]);
+    }
+  }, []);
+
+  function saveEntries(nextEntries: PurchaseEntry[]) {
+    setEntries(nextEntries);
+    localStorage.setItem(PURCHASE_STORAGE_KEY, JSON.stringify(nextEntries));
+  }
 
   function addEntry(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const parsedQuantity = Number(quantity);
-    if (!title.trim() || !quantity.trim() || !supplier.trim() || !date) {
+    if (
+      !title.trim() ||
+      !quantity.trim() ||
+      !supplier.trim() ||
+      !date ||
+      !requester
+    ) {
       toast.error("Eingabe prüfen", {
-        description: "Titel, Menge, Lieferant und Datum sind erforderlich.",
+        description: "Name, Titel, Menge, Lieferant und Datum sind erforderlich.",
       });
       return;
     }
@@ -69,19 +89,20 @@ export default function EinkaufClient() {
       return;
     }
 
-    setEntries((current) =>
-      [
-        {
-          id: Date.now(),
-          title: title.trim(),
-          quantity: parsedQuantity,
-          supplier: supplier.trim(),
-          date,
-          notes: notes.trim(),
-        },
-        ...current,
-      ].slice(0, 20),
-    );
+    const nextEntries: PurchaseEntry[] = [
+      {
+        id: Date.now(),
+        title: title.trim(),
+        quantity: parsedQuantity,
+        supplier: supplier.trim(),
+        date,
+        notes: notes.trim(),
+        requester,
+        status: "offen" as const,
+      },
+      ...entries,
+    ].slice(0, 100);
+    saveEntries(nextEntries);
 
     toast.success("Einkauf erfasst", {
       description: `${parsedQuantity} × ${title.trim()} von ${supplier.trim()}`,
@@ -90,6 +111,7 @@ export default function EinkaufClient() {
     setQuantity("1");
     setSupplier("");
     setNotes("");
+    setRequester("");
   }
 
   return (
@@ -113,6 +135,26 @@ export default function EinkaufClient() {
 
           <CardContent>
             <form className="space-y-3" onSubmit={addEntry} noValidate>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground" htmlFor="requester">
+                  Person *
+                </label>
+                <select
+                  id="requester"
+                  value={requester}
+                  onChange={(event) => setRequester(event.target.value)}
+                  required
+                  className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                >
+                  <option value="">Name auswählen</option>
+                  {PEOPLE.map((person) => (
+                    <option key={person} value={person}>
+                      {person}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="space-y-1">
                 <label className="text-xs text-muted-foreground" htmlFor="title">
                   Titel *
@@ -187,6 +229,12 @@ export default function EinkaufClient() {
                   Erfassen
                 </Button>
                 <Button type="button" variant="outline" asChild>
+                  <Link href="/einkauf/freigabe">
+                    <CheckCircle2 />
+                    Freigabe
+                  </Link>
+                </Button>
+                <Button type="button" variant="outline" asChild>
                   <Link href="/scanner">
                     <ArrowLeft />
                     Lager
@@ -213,18 +261,53 @@ export default function EinkaufClient() {
                     key={entry.id}
                     className="rounded-lg border p-4"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="font-semibold">{entry.title}</div>
-                        <div className="text-sm text-muted-foreground">
-                          <SupplierLink supplier={entry.supplier} />
-                          {entry.date ? ` · ${entry.date}` : ""}
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="text-lg font-semibold leading-tight">
+                          {entry.title}
                         </div>
+                        <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Menge</dt>
+                            <dd className="font-medium">{entry.quantity} ×</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Lieferant</dt>
+                            <dd className="truncate">
+                              <SupplierLink supplier={entry.supplier} />
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Datum</dt>
+                            <dd>{formatDate(entry.date)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Erfasst von</dt>
+                            <dd>{entry.requester}</dd>
+                          </div>
+                        </dl>
                       </div>
-                      <Badge variant="secondary">{entry.quantity} ×</Badge>
+                      <Badge
+                        variant={
+                          entry.status === "freigegeben"
+                            ? "default"
+                            : entry.status === "abgelehnt"
+                              ? "destructive"
+                              : "secondary"
+                        }
+                      >
+                        {entry.status === "offen"
+                          ? "Offen"
+                          : entry.status === "freigegeben"
+                            ? "Freigegeben"
+                            : "Abgelehnt"}
+                      </Badge>
                     </div>
                     {entry.notes && (
-                      <p className="mt-2 text-sm text-muted-foreground">{entry.notes}</p>
+                      <div className="mt-3 rounded-md bg-muted/50 px-3 py-2">
+                        <div className="text-xs text-muted-foreground">Notizen</div>
+                        <p className="mt-1 text-sm">{entry.notes}</p>
+                      </div>
                     )}
                   </div>
                 ))}
