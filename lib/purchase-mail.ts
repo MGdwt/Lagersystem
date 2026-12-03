@@ -39,6 +39,7 @@ export async function sendPurchaseApprovalEmail(
   entry: PurchaseEntry,
   recipient: string,
   approver: string,
+  bodyTemplate: string,
 ) {
   const config = getSmtpConfig();
   const transporter = nodemailer.createTransport({
@@ -50,18 +51,20 @@ export async function sendPurchaseApprovalEmail(
   });
   const safeTitle = entry.title.replace(/[\r\n]+/g, " ").trim();
   const subject = `Einkauf freigegeben: ${safeTitle} (${entry.quantity}x)`;
-  const message = [
-    "Ein Einkauf wurde freigegeben.",
-    "",
-    `Titel: ${entry.title}`,
-    `Menge: ${entry.quantity}`,
-    `Lieferant: ${entry.supplier}`,
-    `Datum: ${entry.date}`,
-    `Organisation: ${entry.organization}`,
-    `Erfasst von: ${entry.requester}`,
-    `Freigegeben von: ${approver}`,
-    `Notizen: ${entry.notes || "-"}`,
-  ].join("\n");
+  const values: Record<string, string> = {
+    titel: entry.title,
+    menge: String(entry.quantity),
+    lieferant: entry.supplier,
+    datum: entry.date,
+    organisation: entry.organization,
+    erfasst_von: entry.requester,
+    freigegeben_von: approver,
+    notizen: entry.notes || "-",
+  };
+  const message = bodyTemplate.replace(
+    /\{([a-z_]+)\}/g,
+    (placeholder, key: string) => values[key] ?? placeholder,
+  );
 
   try {
     const result = await transporter.sendMail({

@@ -13,11 +13,14 @@ import type { Organization } from "@/lib/purchase-types";
 export default function PurchaseSettingsClient({
   organizations,
   initialRecipients,
+  initialEmailBodies,
 }: {
   organizations: readonly Organization[];
   initialRecipients: Record<Organization, string>;
+  initialEmailBodies: Record<Organization, string>;
 }) {
   const [recipients, setRecipients] = useState(initialRecipients);
+  const [emailBodies, setEmailBodies] = useState(initialEmailBodies);
   const [isSaving, setIsSaving] = useState(false);
 
   async function saveRecipients(event: React.FormEvent<HTMLFormElement>) {
@@ -33,23 +36,29 @@ export default function PurchaseSettingsClient({
             organization,
             email: recipients[organization].trim(),
           })),
+          emailBodies: organizations.map((organization) => ({
+            organization,
+            body: emailBodies[organization],
+          })),
         }),
       });
       const result = (await response.json()) as {
         recipients?: Record<Organization, string>;
+        emailBodies?: Record<Organization, string>;
         error?: string;
       };
-      if (!response.ok || !result.recipients) {
-        throw new Error(result.error ?? "Empfänger konnten nicht gespeichert werden.");
+      if (!response.ok || !result.recipients || !result.emailBodies) {
+        throw new Error(result.error ?? "Mail-Einstellungen konnten nicht gespeichert werden.");
       }
 
       setRecipients(result.recipients);
-      toast.success("Empfänger gespeichert");
+      setEmailBodies(result.emailBodies);
+      toast.success("Mail-Einstellungen gespeichert");
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Empfänger konnten nicht gespeichert werden.",
+          : "Mail-Einstellungen konnten nicht gespeichert werden.",
       );
     } finally {
       setIsSaving(false);
@@ -64,7 +73,7 @@ export default function PurchaseSettingsClient({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Settings2 className="size-5" />
-                Empfänger für Einkaufsfreigaben
+                E-Mail-Einstellungen für Einkaufsfreigaben
               </CardTitle>
               <div className="flex items-center gap-2">
                 <LogoutButton />
@@ -77,8 +86,9 @@ export default function PurchaseSettingsClient({
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              Nach einer Freigabe wird eine E-Mail über den konfigurierten
-              SMTP-Mailserver an die Adresse der jeweiligen Organisation gesendet.
+              Empfängeradresse und Nachrichtentext gelten je Organisation. Der
+              Betreff bleibt unverändert; die Mail wird über den konfigurierten
+              SMTP-Mailserver versendet.
             </p>
           </CardHeader>
           <CardContent>
@@ -86,12 +96,13 @@ export default function PurchaseSettingsClient({
               {organizations.map((organization, index) => {
                 const id = `recipient-${index}`;
                 return (
-                  <div key={organization} className="space-y-1">
-                    <label className="text-sm font-medium" htmlFor={id}>
-                      {organization}
+                  <section key={organization} className="space-y-2 rounded-lg border p-4">
+                    <h2 className="font-semibold">{organization}</h2>
+                    <label className="text-sm font-medium" htmlFor={`${id}-recipient`}>
+                      Empfängeradresse
                     </label>
                     <Input
-                      id={id}
+                      id={`${id}-recipient`}
                       type="email"
                       autoComplete="email"
                       value={recipients[organization]}
@@ -104,12 +115,34 @@ export default function PurchaseSettingsClient({
                       required
                       maxLength={254}
                     />
-                  </div>
+                    <label className="text-sm font-medium" htmlFor={`${id}-body`}>
+                      Nachrichtentext
+                    </label>
+                    <textarea
+                      id={`${id}-body`}
+                      value={emailBodies[organization]}
+                      onChange={(event) =>
+                        setEmailBodies((current) => ({
+                          ...current,
+                          [organization]: event.target.value,
+                        }))
+                      }
+                      required
+                      maxLength={10000}
+                      className="border-input min-h-48 w-full resize-y rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                    />
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Platzhalter:{" "}
+                      <code>
+                        {"{titel} {menge} {lieferant} {datum} {organisation} {erfasst_von} {freigegeben_von} {notizen}"}
+                      </code>
+                    </p>
+                  </section>
                 );
               })}
               <Button type="submit" className="w-full" disabled={isSaving}>
                 <Save />
-                {isSaving ? "Speichern…" : "Empfänger speichern"}
+                {isSaving ? "Speichern…" : "Einstellungen speichern"}
               </Button>
             </form>
           </CardContent>

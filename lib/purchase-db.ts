@@ -26,6 +26,18 @@ interface PurchaseRow {
 
 let database: Database.Database | undefined;
 const DEFAULT_PURCHASE_RECIPIENT = "m.gilich@deutsche-windtechnik.com";
+const DEFAULT_PURCHASE_EMAIL_BODY = [
+  "Ein Einkauf wurde freigegeben.",
+  "",
+  "Titel: {titel}",
+  "Menge: {menge}",
+  "Lieferant: {lieferant}",
+  "Datum: {datum}",
+  "Organisation: {organisation}",
+  "Erfasst von: {erfasst_von}",
+  "Freigegeben von: {freigegeben_von}",
+  "Notizen: {notizen}",
+].join("\n");
 
 function getDatabase() {
   if (database) return database;
@@ -62,12 +74,20 @@ function getDatabase() {
       organization TEXT PRIMARY KEY,
       email TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS purchase_mail_templates (
+      organization TEXT PRIMARY KEY,
+      body TEXT NOT NULL
+    );
   `);
   const insertRecipient = database.prepare(
     "INSERT OR IGNORE INTO purchase_mail_recipients (organization, email) VALUES (?, ?)",
   );
+  const insertTemplate = database.prepare(
+    "INSERT OR IGNORE INTO purchase_mail_templates (organization, body) VALUES (?, ?)",
+  );
   for (const organization of ORGANIZATIONS) {
     insertRecipient.run(organization, DEFAULT_PURCHASE_RECIPIENT);
+    insertTemplate.run(organization, DEFAULT_PURCHASE_EMAIL_BODY);
   }
 
   return database;
@@ -145,31 +165,53 @@ export function decidePurchase(
   return getPurchase(id);
 }
 
-export function getPurchaseRecipients(): Record<Organization, string> {
-  const rows = getDatabase()
-    .prepare("SELECT organization, email FROM purchase_mail_recipients")
-    .all() as { organization: Organization; email: string }[];
-
-  const recipients = {} as Record<Organization, string>;
-  for (const row of rows) recipients[row.organization] = row.email;
-  return recipients;
+export function deletePurchase(id: number) {
+  const result = getDatabase()
+    .prepare("DELETE FROM purchase_entries WHERE id = ?")
+    .run(id);
+  return result.changes > 0;
 }
 
-export function setPurchaseRecipients(
+export function getPurchaseMailSettings() {
+  const database = getDatabase();
+  const recipientRows = database
+    .prepare("SELECT organization, email FROM purchase_mail_recipients")
+    .all() as { organization: Organization; email: string }[];
+  const templateRows = database
+    .prepare("SELECT organization, body FROM purchase_mail_templates")
+    .all() as { organization: Organization; body: string }[];
+
+  const recipients = {} as Record<Organization, string>;
+  for (const row of recipientRows) recipients[row.organization] = row.email;
+
+  const emailBodies = {} as Record<Organization, string>;
+  for (const row of templateRows) emailBodies[row.organization] = row.body;
+
+  return { recipients, emailBodies };
+}
+
+export function setPurchaseMailSettings(
   recipients: Record<Organization, string>,
+  emailBodies: Record<Organization, string>,
 ) {
   const database = getDatabase();
-  const saveRecipients = database.transaction(() => {
-    const statement = database.prepare(
+  const saveSettings = database.transaction(() => {
+    const recipientStatement = database.prepare(
       `INSERT INTO purchase_mail_recipients (organization, email)
        VALUES (?, ?)
        ON CONFLICT(organization) DO UPDATE SET email = excluded.email`,
     );
+    const templateStatement = database.prepare(
+      `INSERT INTO purchase_mail_templates (organization, body)
+       VALUES (?, ?)
+       ON CONFLICT(organization) DO UPDATE SET body = excluded.body`,
+    );
     for (const organization of ORGANIZATIONS) {
-      statement.run(organization, recipients[organization]);
+      recipientStatement.run(organization, recipients[organization]);
+      templateStatement.run(organization, emailBodies[organization]);
     }
   });
 
-  saveRecipients();
-  return getPurchaseRecipients();
+  saveSettings();
+  return getPurchaseMailSettings();
 }

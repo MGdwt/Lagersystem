@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
-import { getPurchaseUser } from "@/lib/purchase-auth";
-import { createPurchase, listPurchases } from "@/lib/purchase-db";
+import { getPurchaseUser, isPurchaseApprover } from "@/lib/purchase-auth";
+import { createPurchase, deletePurchase, listPurchases } from "@/lib/purchase-db";
 import { ORGANIZATIONS } from "@/lib/purchase-types";
 import { PEOPLE } from "@/lib/scanner-types";
 
@@ -20,6 +20,10 @@ const PurchaseSchema = z.object({
   notes: z.string().trim().max(2000).default(""),
   requester: z.enum(PEOPLE),
   organization: z.enum(ORGANIZATIONS),
+});
+
+const DeletePurchaseSchema = z.object({
+  id: z.number().int().positive(),
 });
 
 export async function GET() {
@@ -67,6 +71,50 @@ export async function POST(request: Request) {
     logger.error("Purchase could not be created", error);
     return NextResponse.json(
       { error: "Einkauf konnte nicht gespeichert werden." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  const user = await getPurchaseUser();
+  if (!user) {
+    return NextResponse.json({ error: "Anmeldung erforderlich." }, { status: 401 });
+  }
+  if (!isPurchaseApprover(user.email)) {
+    return NextResponse.json(
+      { error: "Keine Berechtigung zum Löschen von Einkäufen." },
+      { status: 403 },
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Ungültige Anfrage." }, { status: 400 });
+  }
+
+  const parsed = DeletePurchaseSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Ungültiger Einkauf." }, { status: 400 });
+  }
+
+  try {
+    if (!deletePurchase(parsed.data.id)) {
+      return NextResponse.json(
+        { error: "Einkauf nicht gefunden." },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    logger.error("Purchase could not be deleted", error, {
+      purchaseId: parsed.data.id,
+    });
+    return NextResponse.json(
+      { error: "Einkauf konnte nicht gelöscht werden." },
       { status: 500 },
     );
   }

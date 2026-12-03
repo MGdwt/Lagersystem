@@ -3,12 +3,40 @@ import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { getPurchaseUser, isPurchaseApprover } from "@/lib/purchase-auth";
 import {
-  getPurchaseRecipients,
-  setPurchaseRecipients,
+  getPurchaseMailSettings,
+  setPurchaseMailSettings,
 } from "@/lib/purchase-db";
 import { ORGANIZATIONS, type Organization } from "@/lib/purchase-types";
 
-const RecipientsSchema = z
+const TEMPLATE_FIELDS = new Set([
+  "titel",
+  "menge",
+  "lieferant",
+  "datum",
+  "organisation",
+  "erfasst_von",
+  "freigegeben_von",
+  "notizen",
+]);
+
+const EmailBodySchema = z
+  .string()
+  .trim()
+  .min(1, "Der Mailtext darf nicht leer sein.")
+  .max(10000, "Der Mailtext darf höchstens 10.000 Zeichen enthalten.")
+  .superRefine((body, context) => {
+    const placeholders = body.match(/\{[^{}]*\}/g) ?? [];
+    for (const placeholder of placeholders) {
+      if (!TEMPLATE_FIELDS.has(placeholder.slice(1, -1))) {
+        context.addIssue({
+          code: "custom",
+          message: `Unbekannter Platzhalter: ${placeholder}`,
+        });
+      }
+    }
+  });
+
+const PurchaseMailSettingsSchema = z
   .object({
     recipients: z
       .array(
@@ -18,12 +46,26 @@ const RecipientsSchema = z
         }),
       )
       .length(ORGANIZATIONS.length),
+    emailBodies: z
+      .array(
+        z.object({
+          organization: z.enum(ORGANIZATIONS),
+          body: EmailBodySchema,
+        }),
+      )
+      .length(ORGANIZATIONS.length),
   })
-  .superRefine(({ recipients }, context) => {
-    if (new Set(recipients.map((item) => item.organization)).size !== ORGANIZATIONS.length) {
+  .superRefine(({ recipients, emailBodies }, context) => {
+    if (
+      new Set(recipients.map((item) => item.organization)).size !==
+        ORGANIZATIONS.length ||
+      new Set(emailBodies.map((item) => item.organization)).size !==
+        ORGANIZATIONS.length
+    ) {
       context.addIssue({
         code: "custom",
-        message: "Für jede Organisation muss genau eine Empfängeradresse angegeben werden.",
+        message:
+          "Für jede Organisation müssen Empfänger und Mailtext genau einmal angegeben werden.",
       });
     }
   });
@@ -54,11 +96,11 @@ export async function GET() {
   if (access.response) return access.response;
 
   try {
-    return NextResponse.json({ recipients: getPurchaseRecipients() });
+    return NextResponse.json(getPurchaseMailSettings());
   } catch (error) {
-    logger.error("Purchase recipients could not be loaded", error);
+    logger.error("Purchase mail settings could not be loaded", error);
     return NextResponse.json(
-      { error: "Empfänger konnten nicht geladen werden." },
+      { error: "Mail-Einstellungen konnten nicht geladen werden." },
       { status: 500 },
     );
   }
@@ -75,13 +117,13 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Ungültige Anfrage." }, { status: 400 });
   }
 
-  const parsed = RecipientsSchema.safeParse(body);
+  const parsed = PurchaseMailSettingsSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       {
         error:
           parsed.error.issues[0]?.message ??
-          "Bitte alle Organisationen mit einer gültigen E-Mail-Adresse versehen.",
+          "Bitte alle Organisationen mit Empfänger und Mailtext versehen.",
       },
       { status: 400 },
     );
@@ -91,13 +133,19 @@ export async function PUT(request: Request) {
   for (const item of parsed.data.recipients) {
     recipients[item.organization] = item.email;
   }
+  const emailBodies = {} as Record<Organization, string>;
+  for (const item of parsed.data.emailBodies) {
+    emailBodies[item.organization] = item.body;
+  }
 
   try {
-    return NextResponse.json({ recipients: setPurchaseRecipients(recipients) });
-  } catch (error) {
-    logger.error("Purchase recipients could not be saved", error);
     return NextResponse.json(
-      { error: "Empfänger konnten nicht gespeichert werden." },
+      setPurchaseMailSettings(recipients, emailBodies),
+    );
+  } catch (error) {
+    logger.error("Purchase mail settings could not be saved", error);
+    return NextResponse.json(
+      { error: "Mail-Einstellungen konnten nicht gespeichert werden." },
       { status: 500 },
     );
   }

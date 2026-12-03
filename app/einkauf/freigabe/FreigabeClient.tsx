@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, CheckCircle2, X } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ export default function FreigabeClient({
   const [entries, setEntries] = useState<PurchaseEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [pendingDecision, setPendingDecision] = useState<number | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -117,7 +118,41 @@ export default function FreigabeClient({
     }
   }
 
+  async function deleteEntry(entry: PurchaseEntry) {
+    if (!window.confirm(`Einkauf "${entry.title}" wirklich endgültig löschen?`)) {
+      return;
+    }
+
+    setPendingDeleteId(entry.id);
+    try {
+      const response = await fetch("/scannerpage/api/purchases", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: entry.id }),
+      });
+      const result = (await response.json()) as {
+        deleted?: boolean;
+        error?: string;
+      };
+      if (!response.ok || !result.deleted) {
+        throw new Error(result.error ?? "Einkauf konnte nicht gelöscht werden.");
+      }
+
+      setEntries((current) => current.filter((item) => item.id !== entry.id));
+      toast.success("Einkauf gelöscht");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Einkauf konnte nicht gelöscht werden.",
+      );
+    } finally {
+      setPendingDeleteId(null);
+    }
+  }
+
   const openEntries = entries.filter((entry) => entry.status === "offen");
+  const isBusy = pendingDecision !== null || pendingDeleteId !== null;
 
   return (
     <main className="min-h-screen bg-[#fafafa] p-4">
@@ -204,7 +239,7 @@ export default function FreigabeClient({
                       <Button
                         className="flex-1"
                         onClick={() => decide(entry.id, "freigegeben")}
-                        disabled={pendingDecision !== null}
+                        disabled={isBusy}
                       >
                         <Check />
                         {pendingDecision === entry.id ? "Speichern…" : "Freigeben"}
@@ -213,10 +248,21 @@ export default function FreigabeClient({
                         variant="destructive"
                         className="flex-1"
                         onClick={() => decide(entry.id, "abgelehnt")}
-                        disabled={pendingDecision !== null}
+                        disabled={isBusy}
                       >
                         <X />
                         {pendingDecision === entry.id ? "Speichern…" : "Ablehnen"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => void deleteEntry(entry)}
+                        disabled={isBusy}
+                        aria-label={`Einkauf ${entry.title} löschen`}
+                        title="Einkauf löschen"
+                      >
+                        <Trash2 />
                       </Button>
                     </div>
                   </div>
@@ -246,11 +292,24 @@ export default function FreigabeClient({
                           {entry.quantity} × · {entry.requester} · {entry.decisionBy}
                         </div>
                       </div>
-                      <Badge
-                        variant={entry.status === "freigegeben" ? "default" : "destructive"}
-                      >
-                        {entry.status === "freigegeben" ? "Freigegeben" : "Abgelehnt"}
-                      </Badge>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Badge
+                          variant={entry.status === "freigegeben" ? "default" : "destructive"}
+                        >
+                          {entry.status === "freigegeben" ? "Freigegeben" : "Abgelehnt"}
+                        </Badge>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => void deleteEntry(entry)}
+                          disabled={isBusy}
+                          aria-label={`Einkauf ${entry.title} löschen`}
+                          title="Einkauf löschen"
+                        >
+                          <Trash2 />
+                        </Button>
+                      </div>
                     </div>
                   ))}
               </div>

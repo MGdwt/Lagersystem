@@ -5,7 +5,7 @@ import { getPurchaseUser, isPurchaseApprover } from "@/lib/purchase-auth";
 import {
   decidePurchase,
   getPurchase,
-  getPurchaseRecipients,
+  getPurchaseMailSettings,
 } from "@/lib/purchase-db";
 import { sendPurchaseApprovalEmail } from "@/lib/purchase-mail";
 
@@ -50,11 +50,13 @@ export async function PATCH(request: Request) {
       }
 
       try {
-        const recipient = getPurchaseRecipients()[entry.organization];
+        const { recipients, emailBodies } = getPurchaseMailSettings();
+        const recipient = recipients[entry.organization];
         await sendPurchaseApprovalEmail(
           entry,
           recipient,
           user.email.trim().toLowerCase(),
+          emailBodies[entry.organization],
         );
         return NextResponse.json({ entry, emailSent: true });
       } catch (error) {
