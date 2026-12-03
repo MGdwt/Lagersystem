@@ -121,12 +121,6 @@ export default function ScannerClient() {
               </CardTitle>
 
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <Link href="/einkauf">
-                    <ShoppingCart />
-                    Einkauf
-                  </Link>
-                </Button>
                 <LogoutButton />
                 <Badge
                   variant="outline"
@@ -140,6 +134,13 @@ export default function ScannerClient() {
           </CardHeader>
 
           <CardContent className="space-y-3">
+            <Button variant="outline" className="w-full" asChild>
+              <Link href="/einkauf">
+                <ShoppingCart />
+                Einkauf
+              </Link>
+            </Button>
+
             <OperatorSelector
               operator={scanner.operator}
               onOperatorChange={scanner.setOperator}

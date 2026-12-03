@@ -12,18 +12,43 @@ import { LogoutButton } from "@/components/LogoutButton";
 
 interface PurchaseEntry {
   id: number;
-  article: string;
+  title: string;
   quantity: number;
   supplier: string;
   date: string;
   notes: string;
 }
 
+function getToday() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function SupplierLink({ supplier }: { supplier: string }) {
+  const isLink = /^https?:\/\//i.test(supplier);
+
+  if (!isLink) return <span>{supplier}</span>;
+
+  return (
+    <a
+      href={supplier}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary underline underline-offset-2"
+    >
+      {supplier}
+    </a>
+  );
+}
+
 export default function EinkaufClient() {
-  const [article, setArticle] = useState("");
+  const [title, setTitle] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [supplier, setSupplier] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(getToday);
   const [notes, setNotes] = useState("");
   const [entries, setEntries] = useState<PurchaseEntry[]>([]);
 
@@ -31,9 +56,9 @@ export default function EinkaufClient() {
     event.preventDefault();
 
     const parsedQuantity = Number(quantity);
-    if (!article.trim() || !supplier.trim()) {
+    if (!title.trim() || !quantity.trim() || !supplier.trim() || !date) {
       toast.error("Eingabe prüfen", {
-        description: "Artikel und Lieferant sind erforderlich.",
+        description: "Titel, Menge, Lieferant und Datum sind erforderlich.",
       });
       return;
     }
@@ -48,7 +73,7 @@ export default function EinkaufClient() {
       [
         {
           id: Date.now(),
-          article: article.trim(),
+          title: title.trim(),
           quantity: parsedQuantity,
           supplier: supplier.trim(),
           date,
@@ -59,12 +84,11 @@ export default function EinkaufClient() {
     );
 
     toast.success("Einkauf erfasst", {
-      description: `${parsedQuantity} × ${article.trim()} von ${supplier.trim()}`,
+      description: `${parsedQuantity} × ${title.trim()} von ${supplier.trim()}`,
     });
-    setArticle("");
+    setTitle("");
     setQuantity("1");
     setSupplier("");
-    setDate("");
     setNotes("");
   }
 
@@ -88,23 +112,24 @@ export default function EinkaufClient() {
           </CardHeader>
 
           <CardContent>
-            <form className="space-y-3" onSubmit={addEntry}>
+            <form className="space-y-3" onSubmit={addEntry} noValidate>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground" htmlFor="article">
-                  Artikel
+                <label className="text-xs text-muted-foreground" htmlFor="title">
+                  Titel *
                 </label>
                 <Input
-                  id="article"
-                  value={article}
-                  onChange={(event) => setArticle(event.target.value)}
-                  placeholder="Artikel oder IPN"
+                  id="title"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="Artikelname oder IPN"
+                  required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs text-muted-foreground" htmlFor="quantity">
-                    Menge
+                    Menge *
                   </label>
                   <Input
                     id="quantity"
@@ -113,30 +138,33 @@ export default function EinkaufClient() {
                     step="1"
                     value={quantity}
                     onChange={(event) => setQuantity(event.target.value)}
+                    required
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs text-muted-foreground" htmlFor="date">
-                    Datum
+                    Datum *
                   </label>
                   <Input
                     id="date"
                     type="date"
                     value={date}
-                    onChange={(event) => setDate(event.target.value)}
+                    readOnly
+                    required
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
                 <label className="text-xs text-muted-foreground" htmlFor="supplier">
-                  Lieferant
+                  Lieferant oder Link *
                 </label>
                 <Input
                   id="supplier"
                   value={supplier}
                   onChange={(event) => setSupplier(event.target.value)}
-                  placeholder="Lieferant"
+                  placeholder="Lieferant oder https://..."
+                  required
                 />
               </div>
 
@@ -187,9 +215,9 @@ export default function EinkaufClient() {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="font-semibold">{entry.article}</div>
+                        <div className="font-semibold">{entry.title}</div>
                         <div className="text-sm text-muted-foreground">
-                          {entry.supplier}
+                          <SupplierLink supplier={entry.supplier} />
                           {entry.date ? ` · ${entry.date}` : ""}
                         </div>
                       </div>
