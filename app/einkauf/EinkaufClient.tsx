@@ -10,7 +10,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LogoutButton } from "@/components/LogoutButton";
 import { PEOPLE } from "@/lib/scanner-types";
-import { PURCHASE_STORAGE_KEY, type PurchaseEntry } from "@/lib/purchase-types";
+import {
+  ORGANIZATIONS,
+  PURCHASE_STORAGE_KEY,
+  type PurchaseEntry,
+} from "@/lib/purchase-types";
 
 function getToday() {
   const today = new Date();
@@ -30,7 +34,7 @@ function SupplierLink({ supplier }: { supplier: string }) {
       href={supplier}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary underline underline-offset-2"
+      className="inline-block max-w-full break-all text-primary underline underline-offset-2"
     >
       {supplier}
     </a>
@@ -47,18 +51,23 @@ export default function EinkaufClient() {
   const [title, setTitle] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [supplier, setSupplier] = useState("");
-  const [date, setDate] = useState(getToday);
+  const [date] = useState(getToday);
   const [notes, setNotes] = useState("");
   const [requester, setRequester] = useState("");
+  const [organization, setOrganization] = useState("");
   const [entries, setEntries] = useState<PurchaseEntry[]>([]);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(PURCHASE_STORAGE_KEY);
-      if (stored) setEntries(JSON.parse(stored) as PurchaseEntry[]);
-    } catch {
-      setEntries([]);
-    }
+    const timeout = window.setTimeout(() => {
+      try {
+        const stored = localStorage.getItem(PURCHASE_STORAGE_KEY);
+        if (stored) setEntries(JSON.parse(stored) as PurchaseEntry[]);
+      } catch {
+        toast.error("Einkaufsdaten konnten nicht geladen werden.");
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, []);
 
   function saveEntries(nextEntries: PurchaseEntry[]) {
@@ -75,10 +84,11 @@ export default function EinkaufClient() {
       !quantity.trim() ||
       !supplier.trim() ||
       !date ||
-      !requester
+      !requester ||
+      !organization
     ) {
       toast.error("Eingabe prüfen", {
-        description: "Name, Titel, Menge, Lieferant und Datum sind erforderlich.",
+        description: "Person, Organisation, Titel, Menge, Lieferant und Datum sind erforderlich.",
       });
       return;
     }
@@ -98,6 +108,7 @@ export default function EinkaufClient() {
         date,
         notes: notes.trim(),
         requester,
+        organization,
         status: "offen" as const,
       },
       ...entries,
@@ -112,6 +123,7 @@ export default function EinkaufClient() {
     setSupplier("");
     setNotes("");
     setRequester("");
+    setOrganization("");
   }
 
   return (
@@ -150,6 +162,26 @@ export default function EinkaufClient() {
                   {PEOPLE.map((person) => (
                     <option key={person} value={person}>
                       {person}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs text-muted-foreground" htmlFor="organization">
+                  Organisation *
+                </label>
+                <select
+                  id="organization"
+                  value={organization}
+                  onChange={(event) => setOrganization(event.target.value)}
+                  required
+                  className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                >
+                  <option value="">Organisation auswählen</option>
+                  {ORGANIZATIONS.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
                     </option>
                   ))}
                 </select>
@@ -284,6 +316,10 @@ export default function EinkaufClient() {
                           <div>
                             <dt className="text-xs text-muted-foreground">Erfasst von</dt>
                             <dd>{entry.requester}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Organisation</dt>
+                            <dd>{entry.organization}</dd>
                           </div>
                         </dl>
                       </div>

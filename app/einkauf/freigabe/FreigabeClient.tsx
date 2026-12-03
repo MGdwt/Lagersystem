@@ -28,7 +28,7 @@ function SupplierLink({ supplier }: { supplier: string }) {
       href={supplier}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary underline underline-offset-2"
+      className="inline-block max-w-full break-all text-primary underline underline-offset-2"
     >
       {supplier}
     </a>
@@ -40,12 +40,16 @@ export default function FreigabeClient() {
   const [selectedApprover, setSelectedApprover] = useState("");
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(PURCHASE_STORAGE_KEY);
-      if (stored) setEntries(JSON.parse(stored) as PurchaseEntry[]);
-    } catch {
-      setEntries([]);
-    }
+    const timeout = window.setTimeout(() => {
+      try {
+        const stored = localStorage.getItem(PURCHASE_STORAGE_KEY);
+        if (stored) setEntries(JSON.parse(stored) as PurchaseEntry[]);
+      } catch {
+        toast.error("Einkäufe konnten nicht geladen werden.");
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, []);
 
   function saveEntries(nextEntries: PurchaseEntry[]) {
@@ -134,7 +138,7 @@ export default function FreigabeClient() {
                   <div key={entry.id} className="rounded-lg border p-4">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                       <div className="min-w-0">
-                        <div className="text-lg font-semibold">{entry.title}</div>
+                        <div className="break-words text-lg font-semibold">{entry.title}</div>
                         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                           <div>
                             <dt className="text-xs text-muted-foreground">Menge</dt>
@@ -142,7 +146,7 @@ export default function FreigabeClient() {
                           </div>
                           <div>
                             <dt className="text-xs text-muted-foreground">Lieferant</dt>
-                            <dd>
+                            <dd className="min-w-0 break-all">
                               <SupplierLink supplier={entry.supplier} />
                             </dd>
                           </div>
@@ -153,6 +157,10 @@ export default function FreigabeClient() {
                           <div>
                             <dt className="text-xs text-muted-foreground">Erfasst von</dt>
                             <dd>{entry.requester}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Organisation</dt>
+                            <dd>{entry.organization}</dd>
                           </div>
                         </dl>
                         {entry.notes && (
