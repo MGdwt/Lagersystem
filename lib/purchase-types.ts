@@ -14,6 +14,7 @@ export interface PurchaseEntry {
   supplier: string;
   date: string;
   notes: string;
+  costCenter: string;
   requester: string;
   organization: Organization;
   status: PurchaseStatus;

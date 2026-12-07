@@ -18,6 +18,7 @@ const PurchaseSchema = z.object({
       return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
     }),
   notes: z.string().trim().max(2000).default(""),
+  costCenter: z.string().trim().min(1).max(100),
   requester: z.enum(PEOPLE),
   organization: z.enum(ORGANIZATIONS),
 });

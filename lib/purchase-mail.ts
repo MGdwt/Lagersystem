@@ -60,18 +60,22 @@ export async function sendPurchaseApprovalEmail(
     erfasst_von: entry.requester,
     freigegeben_von: approver,
     notizen: entry.notes || "-",
+    kostenstelle: entry.costCenter,
   };
   const message = bodyTemplate.replace(
     /\{([a-z_]+)\}/g,
     (placeholder, key: string) => values[key] ?? placeholder,
   );
+  const messageWithCostCenter = bodyTemplate.includes("{kostenstelle}")
+    ? message
+    : `${message}\nKostenstellen: ${entry.costCenter}`;
 
   try {
     const result = await transporter.sendMail({
       from: config.from,
       to: recipient,
       subject,
-      text: message,
+      text: messageWithCostCenter,
     });
 
     if (result.accepted.length === 0 || result.rejected.length > 0) {

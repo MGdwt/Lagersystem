@@ -59,6 +59,7 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
   const [supplier, setSupplier] = useState("");
   const [date] = useState(getToday);
   const [notes, setNotes] = useState("");
+  const [costCenter, setCostCenter] = useState("");
   const [requester, setRequester] = useState("");
   const [organization, setOrganization] = useState("");
   const [entries, setEntries] = useState<PurchaseEntry[]>([]);
@@ -107,11 +108,12 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
       !quantity.trim() ||
       !supplier.trim() ||
       !date ||
+      !costCenter.trim() ||
       !requester ||
       !organization
     ) {
       toast.error("Eingabe prüfen", {
-        description: "Person, Organisation, Titel, Menge, Lieferant und Datum sind erforderlich.",
+        description: "Person, Organisation, Titel, Menge, Lieferant, Datum und Kostenstellen sind erforderlich.",
       });
       return;
     }
@@ -133,6 +135,7 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
           supplier: supplier.trim(),
           date,
           notes: notes.trim(),
+          costCenter: costCenter.trim(),
           requester,
           organization,
         }),
@@ -155,6 +158,7 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
       setQuantity("1");
       setSupplier("");
       setNotes("");
+      setCostCenter("");
       setRequester("");
       setOrganization("");
     } catch (error) {
@@ -301,8 +305,21 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
               </div>
 
               <div className="space-y-1">
+                <label className="text-xs text-muted-foreground" htmlFor="costCenter">
+                  Kostenstellen *
+                </label>
+                <Input
+                  id="costCenter"
+                  value={costCenter}
+                  onChange={(event) => setCostCenter(event.target.value)}
+                  placeholder="Kostenstelle eingeben"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
                 <label className="text-xs text-muted-foreground" htmlFor="notes">
-                  Notizen
+                  Ticketnummer / Bemerkungen
                 </label>
                 <textarea
                   id="notes"
@@ -378,6 +395,10 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                             <dd>{formatDate(entry.date)}</dd>
                           </div>
                           <div>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Kostenstellen</dt>
+                            <dd>{entry.costCenter}</dd>
+                          </div>
+                          <div>
                             <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Erfasst von</dt>
                             <dd>{entry.requester}</dd>
                           </div>
@@ -415,7 +436,7 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                     </div>
                     {entry.notes && (
                       <div className="mt-3 rounded-md bg-muted/50 px-3 py-2">
-                        <div className="text-xs text-muted-foreground">Notizen</div>
+                        <div className="text-xs text-muted-foreground">Ticketnummer / Bemerkungen</div>
                         <p className="mt-1 text-sm">{entry.notes}</p>
                       </div>
                     )}

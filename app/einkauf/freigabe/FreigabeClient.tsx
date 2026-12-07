@@ -225,10 +225,14 @@ export default function FreigabeClient({
                             <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Organisation</dt>
                             <dd className="mt-1">{entry.organization}</dd>
                           </div>
+                          <div className="rounded-md border bg-background/70 p-3 sm:col-span-2">
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Kostenstellen</dt>
+                            <dd className="mt-1">{entry.costCenter}</dd>
+                          </div>
                         </dl>
                         {entry.notes && (
                           <div className="mt-3 rounded-md bg-muted/50 px-3 py-2">
-                            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notizen</div>
+                            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ticketnummer / Bemerkungen</div>
                             <p className="mt-1 text-sm">{entry.notes}</p>
                           </div>
                         )}

@@ -18,6 +18,7 @@ interface PurchaseRow {
   supplier: string;
   purchase_date: string;
   notes: string;
+  cost_center: string;
   requester: string;
   organization: Organization;
   status: PurchaseStatus;
@@ -27,6 +28,19 @@ interface PurchaseRow {
 let database: Database.Database | undefined;
 const DEFAULT_PURCHASE_RECIPIENT = "m.gilich@deutsche-windtechnik.com";
 const DEFAULT_PURCHASE_EMAIL_BODY = [
+  "Ein Einkauf wurde freigegeben.",
+  "",
+  "Titel: {titel}",
+  "Menge: {menge}",
+  "Lieferant: {lieferant}",
+  "Datum: {datum}",
+  "Organisation: {organisation}",
+  "Erfasst von: {erfasst_von}",
+  "Freigegeben von: {freigegeben_von}",
+  "Ticketnummer / Bemerkungen: {notizen}",
+  "Kostenstellen: {kostenstelle}",
+].join("\n");
+const LEGACY_DEFAULT_PURCHASE_EMAIL_BODY = [
   "Ein Einkauf wurde freigegeben.",
   "",
   "Titel: {titel}",
@@ -62,6 +76,7 @@ function getDatabase() {
       supplier TEXT NOT NULL,
       purchase_date TEXT NOT NULL,
       notes TEXT NOT NULL DEFAULT '',
+      cost_center TEXT NOT NULL DEFAULT '',
       requester TEXT NOT NULL,
       organization TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'offen'
@@ -79,12 +94,23 @@ function getDatabase() {
       body TEXT NOT NULL
     );
   `);
+  const purchaseColumns = database
+    .prepare("PRAGMA table_info(purchase_entries)")
+    .all() as { name: string }[];
+  if (!purchaseColumns.some((column) => column.name === "cost_center")) {
+    database.exec(
+      "ALTER TABLE purchase_entries ADD COLUMN cost_center TEXT NOT NULL DEFAULT ''",
+    );
+  }
   const insertRecipient = database.prepare(
     "INSERT OR IGNORE INTO purchase_mail_recipients (organization, email) VALUES (?, ?)",
   );
   const insertTemplate = database.prepare(
     "INSERT OR IGNORE INTO purchase_mail_templates (organization, body) VALUES (?, ?)",
   );
+  database
+    .prepare("UPDATE purchase_mail_templates SET body = ? WHERE body = ?")
+    .run(DEFAULT_PURCHASE_EMAIL_BODY, LEGACY_DEFAULT_PURCHASE_EMAIL_BODY);
   for (const organization of ORGANIZATIONS) {
     insertRecipient.run(organization, DEFAULT_PURCHASE_RECIPIENT);
     insertTemplate.run(organization, DEFAULT_PURCHASE_EMAIL_BODY);
@@ -101,6 +127,7 @@ function toPurchaseEntry(row: PurchaseRow): PurchaseEntry {
     supplier: row.supplier,
     date: row.purchase_date,
     notes: row.notes,
+    costCenter: row.cost_center,
     requester: row.requester,
     organization: row.organization,
     status: row.status,
@@ -130,8 +157,8 @@ export function createPurchase(
   const result = getDatabase()
     .prepare(
       `INSERT INTO purchase_entries
-        (title, quantity, supplier, purchase_date, notes, requester, organization)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (title, quantity, supplier, purchase_date, notes, cost_center, requester, organization)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.title,
@@ -139,6 +166,7 @@ export function createPurchase(
       input.supplier,
       input.date,
       input.notes,
+      input.costCenter,
       input.requester,
       input.organization,
     );
