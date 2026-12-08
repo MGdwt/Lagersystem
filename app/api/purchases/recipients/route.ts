@@ -17,6 +17,7 @@ const TEMPLATE_FIELDS = new Set([
   "erfasst_von",
   "freigegeben_von",
   "notizen",
+  "kostenstelle",
 ]);
 
 const EmailBodySchema = z

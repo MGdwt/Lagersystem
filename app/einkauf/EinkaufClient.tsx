@@ -77,7 +77,9 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
           error?: string;
         };
         if (!response.ok) {
-          throw new Error(result.error ?? "Einkäufe konnten nicht geladen werden.");
+          throw new Error(
+            result.error ?? "Einkäufe konnten nicht geladen werden.",
+          );
         }
         if (active) setEntries(result.entries ?? []);
       } catch (error) {
@@ -113,7 +115,8 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
       !organization
     ) {
       toast.error("Eingabe prüfen", {
-        description: "Person, Organisation, Titel, Menge, Lieferant, Datum und Kostenstellen sind erforderlich.",
+        description:
+          "Person, Organisation, Titel, Menge, Lieferant, Datum und Kostenstellen sind erforderlich.",
       });
       return;
     }
@@ -145,7 +148,9 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
         error?: string;
       };
       if (!response.ok || !result.entry) {
-        throw new Error(result.error ?? "Einkauf konnte nicht gespeichert werden.");
+        throw new Error(
+          result.error ?? "Einkauf konnte nicht gespeichert werden.",
+        );
       }
 
       const entry = result.entry;
@@ -185,12 +190,7 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
               <div className="flex items-center gap-2">
                 <LogoutButton />
                 {canApprove && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    asChild
-                  >
+                  <Button type="button" variant="ghost" size="icon" asChild>
                     <Link
                       href="/einkauf/einstellungen"
                       aria-label="Empfänger für Freigaben verwalten"
@@ -200,7 +200,10 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                     </Link>
                   </Button>
                 )}
-                <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary">
+                <Badge
+                  variant="outline"
+                  className="border-primary/20 bg-primary/5 text-primary"
+                >
                   Einkauf
                 </Badge>
               </div>
@@ -210,7 +213,10 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
           <CardContent>
             <form className="space-y-3" onSubmit={addEntry} noValidate>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground" htmlFor="requester">
+                <label
+                  className="text-xs text-muted-foreground"
+                  htmlFor="requester"
+                >
                   Person *
                 </label>
                 <select
@@ -230,7 +236,10 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs text-muted-foreground" htmlFor="organization">
+                <label
+                  className="text-xs text-muted-foreground"
+                  htmlFor="organization"
+                >
                   Organisation *
                 </label>
                 <select
@@ -250,21 +259,27 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground" htmlFor="title">
+                <label
+                  className="text-xs text-muted-foreground"
+                  htmlFor="title"
+                >
                   Titel *
                 </label>
                 <Input
                   id="title"
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder="Artikelname oder IPN"
+                  placeholder="Artikelname"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground" htmlFor="quantity">
+                  <label
+                    className="text-xs text-muted-foreground"
+                    htmlFor="quantity"
+                  >
                     Menge *
                   </label>
                   <Input
@@ -278,21 +293,21 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground" htmlFor="date">
+                  <label
+                    className="text-xs text-muted-foreground"
+                    htmlFor="date"
+                  >
                     Datum *
                   </label>
-                  <Input
-                    id="date"
-                    type="date"
-                    value={date}
-                    readOnly
-                    required
-                  />
+                  <Input id="date" type="date" value={date} readOnly required />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground" htmlFor="supplier">
+                <label
+                  className="text-xs text-muted-foreground"
+                  htmlFor="supplier"
+                >
                   Lieferant oder Link *
                 </label>
                 <Input
@@ -305,7 +320,10 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground" htmlFor="costCenter">
+                <label
+                  className="text-xs text-muted-foreground"
+                  htmlFor="costCenter"
+                >
                   Kostenstellen *
                 </label>
                 <Input
@@ -318,7 +336,10 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground" htmlFor="notes">
+                <label
+                  className="text-xs text-muted-foreground"
+                  htmlFor="notes"
+                >
                   Ticketnummer / Bemerkungen
                 </label>
                 <textarea
@@ -370,10 +391,7 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
             ) : (
               <div className="space-y-2">
                 {entries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="rounded-lg border p-4"
-                  >
+                  <div key={entry.id} className="rounded-lg border p-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
                         <div className="text-lg font-semibold leading-tight">
@@ -381,29 +399,41 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                         </div>
                         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                           <div>
-                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Menge</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Menge
+                            </dt>
                             <dd className="font-medium">{entry.quantity} ×</dd>
                           </div>
                           <div>
-                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Lieferant</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Lieferant
+                            </dt>
                             <dd className="min-w-0 break-all">
                               <SupplierLink supplier={entry.supplier} />
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Datum</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Datum
+                            </dt>
                             <dd>{formatDate(entry.date)}</dd>
                           </div>
                           <div>
-                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Kostenstellen</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Kostenstellen
+                            </dt>
                             <dd>{entry.costCenter}</dd>
                           </div>
                           <div>
-                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Erfasst von</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Erfasst von
+                            </dt>
                             <dd>{entry.requester}</dd>
                           </div>
                           <div>
-                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Organisation</dt>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Organisation
+                            </dt>
                             <dd>{entry.organization}</dd>
                           </div>
                           {entry.decisionBy && entry.status !== "offen" && (
@@ -413,7 +443,9 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                                   ? "Freigegeben von"
                                   : "Abgelehnt von"}
                               </dt>
-                              <dd className="mt-1 font-medium">{entry.decisionBy}</dd>
+                              <dd className="mt-1 font-medium">
+                                {entry.decisionBy}
+                              </dd>
                             </div>
                           )}
                         </dl>
@@ -436,7 +468,9 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                     </div>
                     {entry.notes && (
                       <div className="mt-3 rounded-md bg-muted/50 px-3 py-2">
-                        <div className="text-xs text-muted-foreground">Ticketnummer / Bemerkungen</div>
+                        <div className="text-xs text-muted-foreground">
+                          Ticketnummer / Bemerkungen
+                        </div>
                         <p className="mt-1 text-sm">{entry.notes}</p>
                       </div>
                     )}

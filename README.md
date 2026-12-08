@@ -12,7 +12,7 @@ Freigabepersonen können unter `/einkauf/einstellungen` die Empfängeradresse un
 den Nachrichtentext je Organisation verwalten. Anfangs ist für alle
 Organisationen M. Gilich voreingestellt. Der Betreff ist fest, der Nachrichtentext
 unterstützt `{titel}`, `{menge}`, `{lieferant}`, `{datum}`, `{organisation}`,
-`{erfasst_von}`, `{freigegeben_von}` und `{notizen}`. SMTP-Werte gehören in die
+`{erfasst_von}`, `{freigegeben_von}`, `{notizen}` und `{kostenstelle}`. SMTP-Werte gehören in die
 Server-/Compose-Umgebung, nicht in den Quellcode oder ins Image. Bei einem
 Versandfehler bleibt die Entscheidung gespeichert; die Freigabeansicht meldet
 den fehlgeschlagenen Versand ausdrücklich. Freigabepersonen können Einkäufe in

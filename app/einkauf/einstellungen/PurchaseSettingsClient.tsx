@@ -134,7 +134,7 @@ export default function PurchaseSettingsClient({
                     <p className="text-xs leading-relaxed text-muted-foreground">
                       Platzhalter:{" "}
                       <code>
-                        {"{titel} {menge} {lieferant} {datum} {organisation} {erfasst_von} {freigegeben_von} {notizen}"}
+                        {"{titel} {menge} {lieferant} {datum} {organisation} {erfasst_von} {freigegeben_von} {notizen} {kostenstelle}"}
                       </code>
                     </p>
                   </section>
