@@ -404,6 +404,9 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
                         <div className="text-lg font-semibold leading-tight">
                           {entry.title}
                         </div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          Bestellnummer: {entry.orderNumber}
+                        </div>
                         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                           <div>
                             <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

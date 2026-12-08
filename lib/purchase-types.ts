@@ -15,6 +15,7 @@ export type PurchaseStatus = "offen" | "freigegeben" | "abgelehnt";
 
 export interface PurchaseEntry {
   id: number;
+  orderNumber: string;
   title: string;
   quantity: number;
   supplier: string;

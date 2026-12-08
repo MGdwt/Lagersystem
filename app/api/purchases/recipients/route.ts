@@ -18,6 +18,7 @@ const TEMPLATE_FIELDS = new Set([
   "freigegeben_von",
   "notizen",
   "kostenstelle",
+  "order_number",
 ]);
 
 const EmailBodySchema = z

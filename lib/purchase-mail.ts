@@ -79,8 +79,9 @@ export async function sendPurchaseApprovalEmail(
   bodyTemplate: string,
 ) {
   const safeTitle = entry.title.replace(/[\r\n]+/g, " ").trim();
-  const subject = `Einkauf freigegeben: ${safeTitle} (${entry.quantity}x)`;
+  const subject = `Einkauf freigegeben: ${safeTitle} (${entry.quantity}x) | Bestellnr: ${entry.orderNumber}`;
   const values: Record<string, string> = {
+    order_number: entry.orderNumber,
     titel: entry.title,
     menge: String(entry.quantity),
     lieferant: entry.supplier,
@@ -95,11 +96,19 @@ export async function sendPurchaseApprovalEmail(
     /\{([a-z_]+)\}/g,
     (placeholder, key: string) => values[key] ?? placeholder,
   );
-  const messageWithCostCenter = bodyTemplate.includes("{kostenstelle}")
-    ? message
-    : `${message}\nKostenstellen: ${entry.costCenter}`;
-
-  await sendTextEmail(recipients, subject, messageWithCostCenter);
+  const missingDetails = [
+    ...(!bodyTemplate.includes("{order_number}")
+      ? [`Bestellnummer: ${entry.orderNumber}`]
+      : []),
+    ...(!bodyTemplate.includes("{kostenstelle}")
+      ? [`Kostenstellen: ${entry.costCenter}`]
+      : []),
+  ];
+  await sendTextEmail(
+    recipients,
+    subject,
+    [message, ...missingDetails].join("\n"),
+  );
 }
 
 export async function sendPurchasePendingEmail(
@@ -107,10 +116,11 @@ export async function sendPurchasePendingEmail(
   recipients: string,
 ) {
   const safeTitle = entry.title.replace(/[\r\n]+/g, " ").trim();
-  const subject = `Einkauf wartet auf Freigabe: ${safeTitle} (${entry.quantity}x)`;
+  const subject = `Einkauf wartet auf Freigabe: ${safeTitle} (${entry.quantity}x) | Bestellnr: ${entry.orderNumber}`;
   const text = [
     "Ein neuer Einkauf wartet auf Freigabe.",
     "",
+    `Bestellnummer: ${entry.orderNumber}`,
     `Titel: ${entry.title}`,
     `Menge: ${entry.quantity}`,
     `Lieferant: ${entry.supplier}`,

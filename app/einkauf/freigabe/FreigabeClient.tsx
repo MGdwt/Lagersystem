@@ -202,6 +202,9 @@ export default function FreigabeClient({
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                       <div className="min-w-0">
                         <div className="break-words text-lg font-semibold">{entry.title}</div>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          Bestellnummer: {entry.orderNumber}
+                        </div>
                         <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                           <div className="rounded-md border bg-background/70 p-3">
                             <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Menge</dt>

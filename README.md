@@ -18,7 +18,10 @@ werden durch Kommas getrennt. Anfangs ist für die Freigabe-Mail pro
 Organisation M. Gilich voreingestellt; die Benachrichtigung für offene Einkäufe
 ist zunächst deaktiviert, solange keine Empfänger eingetragen sind. Der Betreff
 der Freigabe-Mail ist fest, der Nachrichtentext
-unterstützt `{titel}`, `{menge}`, `{lieferant}`, `{datum}`, `{organisation}`,
+unterstützt zusätzlich `{order_number}` für die automatisch erzeugte Bestellnummer
+im Format `YYYYMM` plus sechsstellige Zufallszahl. Bestehende Einkäufe erhalten
+bei der nächsten Datenbankinitialisierung ebenfalls eine Nummer.
+Weitere Platzhalter sind `{titel}`, `{menge}`, `{lieferant}`, `{datum}`, `{organisation}`,
 `{erfasst_von}`, `{freigegeben_von}`, `{notizen}` und `{kostenstelle}`. SMTP-Werte gehören in die
 Server-/Compose-Umgebung, nicht in den Quellcode oder ins Image. Bei einem
 Versandfehler bleibt die Entscheidung gespeichert; die Freigabeansicht meldet
