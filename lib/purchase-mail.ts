@@ -35,12 +35,18 @@ function getSmtpConfig() {
   };
 }
 
-export async function sendPurchaseApprovalEmail(
-  entry: PurchaseEntry,
-  recipient: string,
-  approver: string,
-  bodyTemplate: string,
-) {
+function parseRecipients(recipients: string) {
+  return [
+    ...new Set(
+      recipients
+        .split(",")
+        .map((recipient) => recipient.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+async function sendTextEmail(to: string, subject: string, text: string) {
   const config = getSmtpConfig();
   const transporter = nodemailer.createTransport({
     ...config,
@@ -49,6 +55,29 @@ export async function sendPurchaseApprovalEmail(
     greetingTimeout: 10000,
     socketTimeout: 15000,
   });
+
+  try {
+    const result = await transporter.sendMail({
+      from: config.from,
+      to: parseRecipients(to),
+      subject,
+      text,
+    });
+
+    if (result.accepted.length === 0 || result.rejected.length > 0) {
+      throw new Error("SMTP server did not accept the purchase notification.");
+    }
+  } finally {
+    transporter.close();
+  }
+}
+
+export async function sendPurchaseApprovalEmail(
+  entry: PurchaseEntry,
+  recipients: string,
+  approver: string,
+  bodyTemplate: string,
+) {
   const safeTitle = entry.title.replace(/[\r\n]+/g, " ").trim();
   const subject = `Einkauf freigegeben: ${safeTitle} (${entry.quantity}x)`;
   const values: Record<string, string> = {
@@ -70,18 +99,29 @@ export async function sendPurchaseApprovalEmail(
     ? message
     : `${message}\nKostenstellen: ${entry.costCenter}`;
 
-  try {
-    const result = await transporter.sendMail({
-      from: config.from,
-      to: recipient,
-      subject,
-      text: messageWithCostCenter,
-    });
+  await sendTextEmail(recipients, subject, messageWithCostCenter);
+}
 
-    if (result.accepted.length === 0 || result.rejected.length > 0) {
-      throw new Error("SMTP server did not accept the purchase notification.");
-    }
-  } finally {
-    transporter.close();
-  }
+export async function sendPurchasePendingEmail(
+  entry: PurchaseEntry,
+  recipients: string,
+) {
+  const safeTitle = entry.title.replace(/[\r\n]+/g, " ").trim();
+  const subject = `Einkauf wartet auf Freigabe: ${safeTitle} (${entry.quantity}x)`;
+  const text = [
+    "Ein neuer Einkauf wartet auf Freigabe.",
+    "",
+    `Titel: ${entry.title}`,
+    `Menge: ${entry.quantity}`,
+    `Lieferant: ${entry.supplier}`,
+    `Datum: ${entry.date}`,
+    `Organisation: ${entry.organization}`,
+    `Kostenstelle: ${entry.costCenter}`,
+    `Erfasst von: ${entry.requester}`,
+    `Notizen: ${entry.notes || "-"}`,
+    "",
+    "Bitte in der Einkaufsfreigabe prüfen.",
+  ].join("\n");
+
+  await sendTextEmail(recipients, subject, text);
 }

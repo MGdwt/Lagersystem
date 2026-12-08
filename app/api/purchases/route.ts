@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { getPurchaseUser, isPurchaseApprover } from "@/lib/purchase-auth";
-import { createPurchase, deletePurchase, listPurchases } from "@/lib/purchase-db";
+import {
+  createPurchase,
+  deletePurchase,
+  getPurchaseMailSettings,
+  listPurchases,
+} from "@/lib/purchase-db";
+import { sendPurchasePendingEmail } from "@/lib/purchase-mail";
 import { ORGANIZATIONS } from "@/lib/purchase-types";
 import { PEOPLE } from "@/lib/scanner-types";
 
@@ -67,7 +73,25 @@ export async function POST(request: Request) {
 
   try {
     const entry = createPurchase(parsed.data);
-    return NextResponse.json({ entry }, { status: 201 });
+    let notificationEmailError: string | undefined;
+    try {
+      const { pendingRecipients } = getPurchaseMailSettings();
+      const recipients = pendingRecipients[entry.organization];
+      if (recipients.trim()) {
+        await sendPurchasePendingEmail(entry, recipients);
+      }
+    } catch (error) {
+      logger.error("Purchase saved, but pending notification email failed", error, {
+        purchaseId: entry.id,
+      });
+      notificationEmailError =
+        "Der Einkauf wurde gespeichert, aber die Benachrichtigungs-E-Mail konnte nicht gesendet werden. Bitte Admin kontaktieren.";
+    }
+
+    return NextResponse.json(
+      { entry, ...(notificationEmailError ? { notificationEmailError } : {}) },
+      { status: 201 },
+    );
   } catch (error) {
     logger.error("Purchase could not be created", error);
     return NextResponse.json(

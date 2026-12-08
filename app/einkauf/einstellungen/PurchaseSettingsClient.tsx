@@ -13,13 +13,18 @@ import type { Organization } from "@/lib/purchase-types";
 export default function PurchaseSettingsClient({
   organizations,
   initialRecipients,
+  initialPendingRecipients,
   initialEmailBodies,
 }: {
   organizations: readonly Organization[];
   initialRecipients: Record<Organization, string>;
+  initialPendingRecipients: Record<Organization, string>;
   initialEmailBodies: Record<Organization, string>;
 }) {
   const [recipients, setRecipients] = useState(initialRecipients);
+  const [pendingRecipients, setPendingRecipients] = useState(
+    initialPendingRecipients,
+  );
   const [emailBodies, setEmailBodies] = useState(initialEmailBodies);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -36,6 +41,10 @@ export default function PurchaseSettingsClient({
             organization,
             email: recipients[organization].trim(),
           })),
+          pendingRecipients: organizations.map((organization) => ({
+            organization,
+            emails: pendingRecipients[organization].trim(),
+          })),
           emailBodies: organizations.map((organization) => ({
             organization,
             body: emailBodies[organization],
@@ -44,14 +53,21 @@ export default function PurchaseSettingsClient({
       });
       const result = (await response.json()) as {
         recipients?: Record<Organization, string>;
+        pendingRecipients?: Record<Organization, string>;
         emailBodies?: Record<Organization, string>;
         error?: string;
       };
-      if (!response.ok || !result.recipients || !result.emailBodies) {
+      if (
+        !response.ok ||
+        !result.recipients ||
+        !result.pendingRecipients ||
+        !result.emailBodies
+      ) {
         throw new Error(result.error ?? "Mail-Einstellungen konnten nicht gespeichert werden.");
       }
 
       setRecipients(result.recipients);
+      setPendingRecipients(result.pendingRecipients);
       setEmailBodies(result.emailBodies);
       toast.success("Mail-Einstellungen gespeichert");
     } catch (error) {
@@ -86,9 +102,10 @@ export default function PurchaseSettingsClient({
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              Empfängeradresse und Nachrichtentext gelten je Organisation. Der
-              Betreff bleibt unverändert; die Mail wird über den konfigurierten
-              SMTP-Mailserver versendet.
+              Empfänger und Nachrichtentext gelten je Organisation. Mehrere
+              Adressen durch Kommas trennen. Die Benachrichtigung bei einem
+              neuen offenen Einkauf kann leer bleiben, um sie zu deaktivieren.
+              E-Mails werden über den konfigurierten SMTP-Mailserver versendet.
             </p>
           </CardHeader>
           <CardContent>
@@ -99,12 +116,11 @@ export default function PurchaseSettingsClient({
                   <section key={organization} className="space-y-2 rounded-lg border p-4">
                     <h2 className="font-semibold">{organization}</h2>
                     <label className="text-sm font-medium" htmlFor={`${id}-recipient`}>
-                      Empfängeradresse
+                      Empfänger der Freigabe-Mail
                     </label>
                     <Input
                       id={`${id}-recipient`}
-                      type="email"
-                      autoComplete="email"
+                      type="text"
                       value={recipients[organization]}
                       onChange={(event) =>
                         setRecipients((current) => ({
@@ -113,7 +129,27 @@ export default function PurchaseSettingsClient({
                         }))
                       }
                       required
-                      maxLength={254}
+                      maxLength={2000}
+                      placeholder="name@example.com, weitere@example.com"
+                    />
+                    <label
+                      className="text-sm font-medium"
+                      htmlFor={`${id}-pending-recipients`}
+                    >
+                      Benachrichtigung bei neuem offenen Einkauf
+                    </label>
+                    <Input
+                      id={`${id}-pending-recipients`}
+                      type="text"
+                      value={pendingRecipients[organization]}
+                      onChange={(event) =>
+                        setPendingRecipients((current) => ({
+                          ...current,
+                          [organization]: event.target.value,
+                        }))
+                      }
+                      maxLength={2000}
+                      placeholder="name@example.com, weitere@example.com"
                     />
                     <label className="text-sm font-medium" htmlFor={`${id}-body`}>
                       Nachrichtentext

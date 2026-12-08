@@ -9,11 +9,13 @@ export default async function PurchaseSettingsPage() {
   if (!user) redirect("/login");
   if (!isPurchaseApprover(user.email)) redirect("/einkauf");
 
-  const { recipients, emailBodies } = getPurchaseMailSettings();
+  const { recipients, pendingRecipients, emailBodies } =
+    getPurchaseMailSettings();
   return (
     <PurchaseSettingsClient
       organizations={ORGANIZATIONS}
       initialRecipients={recipients}
+      initialPendingRecipients={pendingRecipients}
       initialEmailBodies={emailBodies}
     />
   );

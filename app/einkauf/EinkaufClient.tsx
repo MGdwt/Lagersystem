@@ -145,6 +145,7 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
       });
       const result = (await response.json()) as {
         entry?: PurchaseEntry;
+        notificationEmailError?: string;
         error?: string;
       };
       if (!response.ok || !result.entry) {
@@ -156,9 +157,15 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
       const entry = result.entry;
       setEntries((current) => [entry, ...current]);
 
-      toast.success("Einkauf erfasst", {
-        description: `${parsedQuantity} × ${title.trim()} von ${supplier.trim()}`,
-      });
+      if (result.notificationEmailError) {
+        toast.error("Einkauf erfasst, aber Benachrichtigung fehlgeschlagen", {
+          description: result.notificationEmailError,
+        });
+      } else {
+        toast.success("Einkauf erfasst", {
+          description: `${parsedQuantity} × ${title.trim()} von ${supplier.trim()}`,
+        });
+      }
       setTitle("");
       setQuantity("1");
       setSupplier("");

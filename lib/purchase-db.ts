@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
+  CO_KG_ORGANIZATIONS,
   ORGANIZATIONS,
   type Organization,
   type PurchaseEntry,
@@ -65,10 +66,11 @@ function getDatabase() {
   const dbPath = resolve(configuredPath || defaultPath);
   mkdirSync(dirname(dbPath), { recursive: true });
 
-  database = new Database(dbPath);
-  database.pragma("journal_mode = WAL");
-  database.pragma("busy_timeout = 5000");
-  database.exec(`
+  const db = new Database(dbPath);
+  database = db;
+  db.pragma("journal_mode = WAL");
+  db.pragma("busy_timeout = 5000");
+  db.exec(`
     CREATE TABLE IF NOT EXISTS purchase_entries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
@@ -89,34 +91,80 @@ function getDatabase() {
       organization TEXT PRIMARY KEY,
       email TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS purchase_pending_mail_recipients (
+      organization TEXT PRIMARY KEY,
+      emails TEXT NOT NULL DEFAULT ''
+    );
     CREATE TABLE IF NOT EXISTS purchase_mail_templates (
       organization TEXT PRIMARY KEY,
       body TEXT NOT NULL
     );
   `);
-  const purchaseColumns = database
+  const purchaseColumns = db
     .prepare("PRAGMA table_info(purchase_entries)")
     .all() as { name: string }[];
   if (!purchaseColumns.some((column) => column.name === "cost_center")) {
-    database.exec(
+    db.exec(
       "ALTER TABLE purchase_entries ADD COLUMN cost_center TEXT NOT NULL DEFAULT ''",
     );
   }
-  const insertRecipient = database.prepare(
+  const insertRecipient = db.prepare(
     "INSERT OR IGNORE INTO purchase_mail_recipients (organization, email) VALUES (?, ?)",
   );
-  const insertTemplate = database.prepare(
+  const insertPendingRecipient = db.prepare(
+    "INSERT OR IGNORE INTO purchase_pending_mail_recipients (organization, emails) VALUES (?, '')",
+  );
+  const insertTemplate = db.prepare(
     "INSERT OR IGNORE INTO purchase_mail_templates (organization, body) VALUES (?, ?)",
   );
-  database
+  const legacyCoKgOrganization = "Deutsche Windtechnik GmbH & Co. KG";
+  const migrateLegacyCoKg = db.transaction(() => {
+    const copyRecipients = db.prepare(
+      `INSERT OR IGNORE INTO purchase_mail_recipients (organization, email)
+       SELECT ?, email FROM purchase_mail_recipients WHERE organization = ?`,
+    );
+    const copyPendingRecipients = db.prepare(
+      `INSERT OR IGNORE INTO purchase_pending_mail_recipients (organization, emails)
+       SELECT ?, emails FROM purchase_pending_mail_recipients WHERE organization = ?`,
+    );
+    const copyTemplates = db.prepare(
+      `INSERT OR IGNORE INTO purchase_mail_templates (organization, body)
+       SELECT ?, body FROM purchase_mail_templates WHERE organization = ?`,
+    );
+
+    for (const organization of [
+      CO_KG_ORGANIZATIONS.osnabrueck,
+      CO_KG_ORGANIZATIONS.ostenfeld,
+    ]) {
+      copyRecipients.run(organization, legacyCoKgOrganization);
+      copyPendingRecipients.run(organization, legacyCoKgOrganization);
+      copyTemplates.run(organization, legacyCoKgOrganization);
+    }
+
+    db
+      .prepare("UPDATE purchase_entries SET organization = ? WHERE organization = ?")
+      .run(CO_KG_ORGANIZATIONS.ostenfeld, legacyCoKgOrganization);
+    db
+      .prepare("DELETE FROM purchase_mail_recipients WHERE organization = ?")
+      .run(legacyCoKgOrganization);
+    db
+      .prepare("DELETE FROM purchase_pending_mail_recipients WHERE organization = ?")
+      .run(legacyCoKgOrganization);
+    db
+      .prepare("DELETE FROM purchase_mail_templates WHERE organization = ?")
+      .run(legacyCoKgOrganization);
+  });
+  migrateLegacyCoKg();
+  db
     .prepare("UPDATE purchase_mail_templates SET body = ? WHERE body = ?")
     .run(DEFAULT_PURCHASE_EMAIL_BODY, LEGACY_DEFAULT_PURCHASE_EMAIL_BODY);
   for (const organization of ORGANIZATIONS) {
     insertRecipient.run(organization, DEFAULT_PURCHASE_RECIPIENT);
+    insertPendingRecipient.run(organization);
     insertTemplate.run(organization, DEFAULT_PURCHASE_EMAIL_BODY);
   }
 
-  return database;
+  return db;
 }
 
 function toPurchaseEntry(row: PurchaseRow): PurchaseEntry {
@@ -205,6 +253,9 @@ export function getPurchaseMailSettings() {
   const recipientRows = database
     .prepare("SELECT organization, email FROM purchase_mail_recipients")
     .all() as { organization: Organization; email: string }[];
+  const pendingRecipientRows = database
+    .prepare("SELECT organization, emails FROM purchase_pending_mail_recipients")
+    .all() as { organization: Organization; emails: string }[];
   const templateRows = database
     .prepare("SELECT organization, body FROM purchase_mail_templates")
     .all() as { organization: Organization; body: string }[];
@@ -212,14 +263,20 @@ export function getPurchaseMailSettings() {
   const recipients = {} as Record<Organization, string>;
   for (const row of recipientRows) recipients[row.organization] = row.email;
 
+  const pendingRecipients = {} as Record<Organization, string>;
+  for (const row of pendingRecipientRows) {
+    pendingRecipients[row.organization] = row.emails;
+  }
+
   const emailBodies = {} as Record<Organization, string>;
   for (const row of templateRows) emailBodies[row.organization] = row.body;
 
-  return { recipients, emailBodies };
+  return { recipients, pendingRecipients, emailBodies };
 }
 
 export function setPurchaseMailSettings(
   recipients: Record<Organization, string>,
+  pendingRecipients: Record<Organization, string>,
   emailBodies: Record<Organization, string>,
 ) {
   const database = getDatabase();
@@ -229,6 +286,11 @@ export function setPurchaseMailSettings(
        VALUES (?, ?)
        ON CONFLICT(organization) DO UPDATE SET email = excluded.email`,
     );
+    const pendingRecipientStatement = database.prepare(
+      `INSERT INTO purchase_pending_mail_recipients (organization, emails)
+       VALUES (?, ?)
+       ON CONFLICT(organization) DO UPDATE SET emails = excluded.emails`,
+    );
     const templateStatement = database.prepare(
       `INSERT INTO purchase_mail_templates (organization, body)
        VALUES (?, ?)
@@ -236,6 +298,10 @@ export function setPurchaseMailSettings(
     );
     for (const organization of ORGANIZATIONS) {
       recipientStatement.run(organization, recipients[organization]);
+      pendingRecipientStatement.run(
+        organization,
+        pendingRecipients[organization],
+      );
       templateStatement.run(organization, emailBodies[organization]);
     }
   });

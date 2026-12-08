@@ -37,13 +37,47 @@ const EmailBodySchema = z
     }
   });
 
+function validateEmailRecipients(value: string, context: z.RefinementCtx) {
+  if (!value) return;
+
+  const addresses = value.split(",").map((address) => address.trim());
+  if (addresses.some((address) => !z.email().safeParse(address).success)) {
+    context.addIssue({
+      code: "custom",
+      message:
+        "Bitte gültige E-Mail-Adressen eingeben und durch Kommas trennen.",
+    });
+  }
+}
+
+const RequiredEmailRecipientsSchema = z
+  .string()
+  .trim()
+  .min(1, "Mindestens eine Empfängeradresse ist erforderlich.")
+  .max(2000)
+  .superRefine(validateEmailRecipients);
+
+const OptionalEmailRecipientsSchema = z
+  .string()
+  .trim()
+  .max(2000)
+  .superRefine(validateEmailRecipients);
+
 const PurchaseMailSettingsSchema = z
   .object({
     recipients: z
       .array(
         z.object({
           organization: z.enum(ORGANIZATIONS),
-          email: z.string().trim().email().max(254),
+          email: RequiredEmailRecipientsSchema,
+        }),
+      )
+      .length(ORGANIZATIONS.length),
+    pendingRecipients: z
+      .array(
+        z.object({
+          organization: z.enum(ORGANIZATIONS),
+          emails: OptionalEmailRecipientsSchema,
         }),
       )
       .length(ORGANIZATIONS.length),
@@ -56,9 +90,11 @@ const PurchaseMailSettingsSchema = z
       )
       .length(ORGANIZATIONS.length),
   })
-  .superRefine(({ recipients, emailBodies }, context) => {
+  .superRefine(({ recipients, pendingRecipients, emailBodies }, context) => {
     if (
       new Set(recipients.map((item) => item.organization)).size !==
+        ORGANIZATIONS.length ||
+      new Set(pendingRecipients.map((item) => item.organization)).size !==
         ORGANIZATIONS.length ||
       new Set(emailBodies.map((item) => item.organization)).size !==
         ORGANIZATIONS.length
@@ -134,6 +170,10 @@ export async function PUT(request: Request) {
   for (const item of parsed.data.recipients) {
     recipients[item.organization] = item.email;
   }
+  const pendingRecipients = {} as Record<Organization, string>;
+  for (const item of parsed.data.pendingRecipients) {
+    pendingRecipients[item.organization] = item.emails;
+  }
   const emailBodies = {} as Record<Organization, string>;
   for (const item of parsed.data.emailBodies) {
     emailBodies[item.organization] = item.body;
@@ -141,7 +181,7 @@ export async function PUT(request: Request) {
 
   try {
     return NextResponse.json(
-      setPurchaseMailSettings(recipients, emailBodies),
+      setPurchaseMailSettings(recipients, pendingRecipients, emailBodies),
     );
   } catch (error) {
     logger.error("Purchase mail settings could not be saved", error);

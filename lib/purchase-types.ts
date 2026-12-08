@@ -1,6 +1,12 @@
+export const CO_KG_ORGANIZATIONS = {
+  osnabrueck: "Deutsche Windtechnik GmbH & Co. KG (Osnabrück)",
+  ostenfeld: "Deutsche Windtechnik GmbH & Co. KG (Ostenfeld)",
+} as const;
+
 export const ORGANIZATIONS = [
   "Deutsche Windtechnik AG",
-  "Deutsche Windtechnik GmbH & Co. KG",
+  CO_KG_ORGANIZATIONS.osnabrueck,
+  CO_KG_ORGANIZATIONS.ostenfeld,
   "Deutsche Windtechnik Offshore und Consulting GmbH",
 ] as const;
 

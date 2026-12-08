@@ -8,9 +8,16 @@ und das IT-Bestellung-Absenderkonto in der Laufzeitumgebung des App-Containers
 konfiguriert werden. Die App übernimmt InvenTrees SMTP-Einstellungen nicht
 automatisch; `Dockerfile` enthält absichtlich keine Zugangsdaten.
 
-Freigabepersonen können unter `/einkauf/einstellungen` die Empfängeradresse und
-den Nachrichtentext je Organisation verwalten. Anfangs ist für alle
-Organisationen M. Gilich voreingestellt. Der Betreff ist fest, der Nachrichtentext
+Freigabepersonen können unter `/einkauf/einstellungen` die Empfänger der
+Freigabe-Mail, optionale Benachrichtigungsempfänger für neue offene Einkäufe
+und den Nachrichtentext je Organisation verwalten. Die frühere Co.-KG-
+Organisation ist in Osnabrück und Ostenfeld aufgeteilt; bestehende Einkäufe
+werden Ostenfeld zugeordnet und die bisherigen E-Mail-Einstellungen für beide
+Standorte übernommen. Mehrere E-Mail-Adressen
+werden durch Kommas getrennt. Anfangs ist für die Freigabe-Mail pro
+Organisation M. Gilich voreingestellt; die Benachrichtigung für offene Einkäufe
+ist zunächst deaktiviert, solange keine Empfänger eingetragen sind. Der Betreff
+der Freigabe-Mail ist fest, der Nachrichtentext
 unterstützt `{titel}`, `{menge}`, `{lieferant}`, `{datum}`, `{organisation}`,
 `{erfasst_von}`, `{freigegeben_von}`, `{notizen}` und `{kostenstelle}`. SMTP-Werte gehören in die
 Server-/Compose-Umgebung, nicht in den Quellcode oder ins Image. Bei einem
