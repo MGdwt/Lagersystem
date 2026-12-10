@@ -189,6 +189,7 @@ function getDatabase() {
     for (const organization of [
       CO_KG_ORGANIZATIONS.osnabrueck,
       CO_KG_ORGANIZATIONS.ostenfeld,
+      CO_KG_ORGANIZATIONS.bremen,
     ]) {
       copyRecipients.run(organization, legacyCoKgOrganization);
       copyPendingRecipients.run(organization, legacyCoKgOrganization);

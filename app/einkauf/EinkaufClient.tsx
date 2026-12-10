@@ -327,6 +327,21 @@ export default function EinkaufClient({ canApprove }: { canApprove: boolean }) {
               </div>
 
               <div className="space-y-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mb-1 w-full"
+                  asChild
+                >
+                  <a
+                    href="https://windtechnik-my.sharepoint.com/:b:/r/personal/lprigge_deutsche-windtechnik_de/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Flprigge%5Fdeutsche%2Dwindtechnik%5Fde%2FDocuments%2FMicrosoft%20Teams%2DChatdateien%2FKostenstellen%20ab%2001%2E09%2E2026%203%2Epdf&parent=%2Fpersonal%2Flprigge%5Fdeutsche%2Dwindtechnik%5Fde%2FDocuments%2FMicrosoft%20Teams%2DChatdateien&share=cQpF3o8PbwuUSJW23CSWt6iiEgUDj%2DXTndcvhPYfMkcIrVbExg"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Kostenstellen-Organigramm
+                  </a>
+                </Button>
                 <label
                   className="text-xs text-muted-foreground"
                   htmlFor="costCenter"

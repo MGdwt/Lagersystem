@@ -23,7 +23,9 @@ function getSmtpConfig() {
     throw new Error("PURCHASE_SMTP_SECURE must be true or false.");
   }
   if (Boolean(user) !== Boolean(password)) {
-    throw new Error("Purchase SMTP username and password must be configured together.");
+    throw new Error(
+      "Purchase SMTP username and password must be configured together.",
+    );
   }
 
   return {
@@ -79,7 +81,7 @@ export async function sendPurchaseApprovalEmail(
   bodyTemplate: string,
 ) {
   const safeTitle = entry.title.replace(/[\r\n]+/g, " ").trim();
-  const subject = `Einkauf freigegeben: ${safeTitle} (${entry.quantity}x) | Bestellnr: ${entry.orderNumber}`;
+  const subject = `IT Lager-Alarm (Manuelle Bestellung): ${safeTitle} | Bestellnr: ${entry.orderNumber}`;
   const values: Record<string, string> = {
     order_number: entry.orderNumber,
     titel: entry.title,
